@@ -26,9 +26,10 @@
                         @error('role_id')<span class="error">{{ $message }}</span>@enderror
                     </div>
 
-                    <div class="field">
+                    <div class="field" style="position: relative;">
                         <label for="name">Full Name</label>
-                        <input id="name" name="name" type="text" value="{{ old('name') }}" required>
+                        <input id="name" name="name" type="text" value="{{ old('name') }}" required autocomplete="off">
+                        <div id="autocomplete-results" style="display:none; position:absolute; top:100%; left:0; right:0; background:#fff; border:1px solid #ccc; z-index:1000; max-height:200px; overflow-y:auto; border-radius:4px; box-shadow:0 4px 6px rgba(0,0,0,0.1);"></div>
                         @error('name')<span class="error">{{ $message }}</span>@enderror
                     </div>
 
@@ -42,6 +43,23 @@
                         <label for="email">Email</label>
                         <input id="email" name="email" type="email" value="{{ old('email') }}" required>
                         @error('email')<span class="error">{{ $message }}</span>@enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="phone">Phone</label>
+                        <input id="phone" name="phone" type="text" value="{{ old('phone') }}" placeholder="Optional contact number">
+                        @error('phone')<span class="error">{{ $message }}</span>@enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="course">Course</label>
+                        <select id="course" name="course" required>
+                            <option value="">Select course</option>
+                            <option value="BEED" @selected(old('course') === 'BEED')>BEED — Bachelor of Elementary Education</option>
+                            <option value="BSIT" @selected(old('course') === 'BSIT')>BSIT — Bachelor of Science in Information Technology</option>
+                            <option value="BSAB" @selected(old('course') === 'BSAB')>BSAB — Bachelor of Science in Agribusiness</option>
+                        </select>
+                        @error('course')<span class="error">{{ $message }}</span>@enderror
                     </div>
                 </div>
 
@@ -60,7 +78,7 @@
                                     <option value="{{ $department['id'] }}" @selected((int) old('department_id') === $department['id'])>{{ $department['department_name'] }}</option>
                                 @endforeach
                             </select>
-                            <small class="portal-helper">Available departments: BEED, BSIT, BSAB.</small>
+                            <small class="portal-helper">Available departments: College of Teacher Education, College of Computer Studies, College of Agriculture & Forestry.</small>
                             @error('department_id')<span class="error">{{ $message }}</span>@enderror
                         </div>
 
@@ -119,6 +137,10 @@
         const sectionHelp = document.getElementById('sectionHelp');
         const generateButton = document.getElementById('generatePassword');
         const passwordInput = document.getElementById('password');
+        const nameInput = document.getElementById('name');
+        const autocompleteResults = document.getElementById('autocomplete-results');
+        const emailInput = document.getElementById('email');
+        const studentNumberInput = document.getElementById('student_number');
 
         const placeholderOption = (label) => {
             const option = document.createElement('option');
@@ -127,13 +149,19 @@
             return option;
         };
 
-        const randomString = (length) => {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*';
-            let result = '';
-            for (let index = 0; index < length; index += 1) {
-                result += chars.charAt(Math.floor(Math.random() * chars.length));
+        const generateTemporaryPassword = () => {
+            const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            const lowerLetters = 'abcdefghijklmnopqrstuvwxyz';
+            const upper = letters.charAt(Math.floor(Math.random() * letters.length));
+            const lower = lowerLetters.charAt(Math.floor(Math.random() * lowerLetters.length));
+            const digits = Math.floor(Math.random() * 1000000).toString().padStart(6, '0');
+            
+            const chars = (upper + lower + digits).split('');
+            for (let i = chars.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [chars[i], chars[j]] = [chars[j], chars[i]];
             }
-            return result;
+            return chars.join('');
         };
 
         const getValidSections = () => {
@@ -193,7 +221,69 @@
         };
 
         generateButton.addEventListener('click', () => {
-            passwordInput.value = randomString(12);
+            passwordInput.value = generateTemporaryPassword();
+        });
+
+        nameInput.addEventListener('input', async (e) => {
+            const query = e.target.value.trim();
+            if (query.length < 2) {
+                autocompleteResults.style.display = 'none';
+                return;
+            }
+
+            try {
+                const response = await fetch(`{{ route('admin.students.search') }}?q=${encodeURIComponent(query)}`);
+                const users = await response.json();
+                
+                autocompleteResults.innerHTML = '';
+                if (users.length > 0) {
+                    users.forEach(user => {
+                        const div = document.createElement('div');
+                        div.style.padding = '10px 12px';
+                        div.style.cursor = 'pointer';
+                        div.style.borderBottom = '1px solid #eee';
+                        div.innerHTML = `<strong style="color:var(--text-primary);">${user.name}</strong> <small style="color:#64748b;">(${user.student_number})</small>`;
+                        div.addEventListener('mouseenter', () => div.style.background = '#f8f9fa');
+                        div.addEventListener('mouseleave', () => div.style.background = '#fff');
+                        div.addEventListener('click', () => {
+                            nameInput.value = user.name;
+                            studentNumberInput.value = user.student_number;
+                            if (user.email) emailInput.value = user.email;
+                            
+                            if (user.department_id) {
+                                departmentSelect.value = user.department_id;
+                                renderSectionOptions();
+                            }
+                            
+                            if (user.year) {
+                                yearSelect.value = user.year;
+                                renderSectionOptions();
+                            }
+                            
+                            if (user.section_id) {
+                                setTimeout(() => {
+                                    sectionSelect.value = user.section_id;
+                                }, 50);
+                            }
+                            
+                            passwordInput.value = user.student_number;
+                            autocompleteResults.style.display = 'none';
+                        });
+                        autocompleteResults.appendChild(div);
+                    });
+                    autocompleteResults.style.display = 'block';
+                } else {
+                    autocompleteResults.style.display = 'none';
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (e.target !== nameInput && e.target !== autocompleteResults) {
+                autocompleteResults.style.display = 'none';
+            }
         });
 
         yearSelect.addEventListener('change', () => renderSectionOptions());

@@ -6,9 +6,10 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\SerializesModels;
 
-class StudentCredentialsMail extends Mailable
+class StudentCredentialsMail extends Mailable implements ShouldQueue
 {
     use Queueable;
     use SerializesModels;
@@ -18,6 +19,7 @@ class StudentCredentialsMail extends Mailable
         protected string $studentEmail,
         protected string $temporaryPassword,
         protected string $loginUrl,
+        protected ?string $studentQrToken = null,
     ) {
     }
 
@@ -30,6 +32,10 @@ class StudentCredentialsMail extends Mailable
 
     public function content(): Content
     {
+        $qrCodeService = app(\App\Services\QrCodeService::class);
+        $student = \App\Models\User::where('qr_token', $this->studentQrToken)->first();
+        $qrImage = $student ? $qrCodeService->getStudentIdentityQrImage($student) : null;
+
         return new Content(
             view: 'emails.student-credentials',
             with: [
@@ -37,6 +43,7 @@ class StudentCredentialsMail extends Mailable
                 'studentEmail' => $this->studentEmail,
                 'temporaryPassword' => $this->temporaryPassword,
                 'loginUrl' => $this->loginUrl,
+                'studentQrImage' => $qrImage,
             ],
         );
     }

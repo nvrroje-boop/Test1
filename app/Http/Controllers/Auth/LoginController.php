@@ -45,8 +45,8 @@ class LoginController extends Controller
         $user = Auth::user();
         $user->loadMissing('role');
 
-        if ($user->must_change_password) {
-            $prefix = $user->isAdminPortalUser() ? 'admin' : ($user->isOfficerPortalUser() ? 'officer' : 'student');
+        if ($user->must_change_password && ! $user->isStudentPortalUser()) {
+            $prefix = $user->isAdminPortalUser() ? 'admin' : 'officer';
 
             return redirect()
                 ->route($prefix.'.profile')

@@ -49,7 +49,7 @@ class EventQrResendTest extends TestCase
             ->assertRedirect(route('admin.events.show', $event))
             ->assertSessionHas('success', 'QR email resend completed successfully.');
 
-        Mail::assertSent(EventQrMail::class, function (EventQrMail $mail) use ($event, $student): bool {
+        Mail::assertQueued(EventQrMail::class, function (EventQrMail $mail) use ($event, $student): bool {
             return $mail->event->is($event) && $mail->student->is($student);
         });
     }

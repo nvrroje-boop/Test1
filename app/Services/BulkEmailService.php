@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\AnnouncementMail;
 use App\Mail\EventMail;
+use App\Mail\StudentCredentialsMail;
 use App\Models\Announcement;
 use App\Models\EmailLog;
 use App\Models\Event;
@@ -11,6 +12,7 @@ use App\Models\User;
 use Exception;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use App\Support\AppUrl;
 
 /**
  * Bulk Email Service
@@ -63,7 +65,7 @@ class BulkEmailService
                             ->queue(
                                 (new AnnouncementMail(
                                     title: $announcement->title,
-                                    message: $announcement->message,
+                                    announcementMessage: (string) $announcement->message,
                                     studentName: $student->name,
                                 ))->afterCommit()
                             );
@@ -151,7 +153,7 @@ class BulkEmailService
                 foreach ($students as $student) {
                     try {
                         Mail::to($student->email)
-                            ->queue((new EventMail($event, $student->name))->afterCommit());
+                            ->queue((new EventMail($event, $student->name, $student->qr_token))->afterCommit());
 
                         EmailLog::create([
                             'user_id' => $student->id,
@@ -193,6 +195,59 @@ class BulkEmailService
                 'exception' => $e,
             ]);
 
+            throw $e;
+        }
+    }
+
+    public function sendCredentialsBulk(iterable $students): array
+    {
+        Log::info('Starting bulk credentials email send');
+        $stats = ['success' => 0, 'failed' => 0, 'total' => 0];
+
+        try {
+            foreach ($students as $student) {
+                if (empty($student->email)) {
+                    continue;
+                }
+                
+                $stats['total']++;
+
+                try {
+                    $plainPassword = $student->student_number; // Assuming password is set to student_number on import
+
+                    Mail::to($student->email)
+                        ->queue(
+                            new StudentCredentialsMail(
+                                studentName: $student->name,
+                                studentEmail: $student->email,
+                                temporaryPassword: $plainPassword,
+                                loginUrl: AppUrl::route('login'),
+                                studentQrToken: $student->qr_token,
+                            )
+                        );
+
+                    EmailLog::create([
+                        'user_id' => $student->id,
+                        'email' => $student->email,
+                        'subject' => 'Your SSG Management System Access',
+                        'message' => 'Your account is ready. Use your assigned email and password to access the student portal.',
+                        'status' => 'queued',
+                        'email_type' => 'student_credentials',
+                        'sent_at' => now(),
+                    ]);
+
+                    $stats['success']++;
+                } catch (Exception $e) {
+                    $stats['failed']++;
+                    Log::error('Failed to queue credentials email', [
+                        'student_id' => $student->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+            return $stats;
+        } catch (Exception $e) {
+            Log::error('Bulk credentials email service error', ['error' => $e->getMessage()]);
             throw $e;
         }
     }

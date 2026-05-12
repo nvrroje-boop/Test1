@@ -12,6 +12,7 @@
     $primaryActionRoute = $isOfficerPortal ? route('officer.events.create') : route('admin.students.index');
     $secondaryActionLabel = $isOfficerPortal ? 'Review Concerns' : 'Open Attendance';
     $secondaryActionRoute = $isOfficerPortal ? route('officer.concerns.index') : route('admin.attendance.index');
+    $reportsRoute = route($routePrefix.'.reports.index');
 
     $metricCards = [
         [
@@ -42,6 +43,20 @@
             'tone' => 'green',
             'icon' => 'M5 9.2h3V19H5V9.2Zm5.5-4.2h3V19h-3V5Zm5.5 7h3V19h-3v-7Z',
         ],
+        [
+            'label' => 'Overall presents',
+            'value' => $stats['clearance_present'],
+            'caption' => 'Total required-event attendances recorded this semester.',
+            'tone' => 'info',
+            'icon' => 'm9 16.17-3.88-3.88L3.7 13.7 9 19l12-12-1.41-1.41L9 16.17Z',
+        ],
+        [
+            'label' => 'Overall absences',
+            'value' => $stats['clearance_absent'],
+            'caption' => 'Total missed required attendance slots this semester.',
+            'tone' => 'amber',
+            'icon' => 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 5v6h-2V7h2Zm0 10h-2v-2h2v2Z',
+        ],
     ];
 
     $quickActions = [
@@ -65,6 +80,11 @@
             'href' => $secondaryActionRoute,
             'variant' => 'secondary',
         ],
+        [
+            'label' => 'Clearance Summary',
+            'href' => $reportsRoute,
+            'variant' => 'secondary',
+        ],
     ];
 @endphp
 
@@ -74,6 +94,7 @@
 
 @push('page-css')
 <link href="{{ asset('css/dashboard.css') }}" rel="stylesheet">
+<link href="{{ asset('css/detail-pages.css') }}" rel="stylesheet">
 @endpush
 
 @section('content')
@@ -84,9 +105,11 @@
                 <h1 class="dashboard-hero__title">{{ $dashboardLabel }}</h1>
                 <p class="dashboard-hero__description">{{ $dashboardSubtitle }}</p>
                 <div class="dashboard-hero__meta">
+                    <span class="dashboard-chip">{{ $activeSemesterLabel }}</span>
                     <span class="dashboard-chip">{{ $stats['active_events'] }} active events</span>
                     <span class="dashboard-chip">{{ $stats['today_scans'] }} scans today</span>
                     <span class="dashboard-chip">{{ $stats['attendance_rate'] }} attendance rate</span>
+                    <span class="dashboard-chip">Clearance: {{ $clearanceMode ? 'ACTIVE' : 'INACTIVE' }}</span>
                 </div>
             </div>
 
@@ -115,6 +138,20 @@
         </section>
 
         <section class="dashboard__grid dashboard__grid--two">
+            <x-card title="Clearance Snapshot" subtitle="Semester-wide tally for present and absence counts used during clearance week.">
+                <div class="portal-note-box {{ $clearanceMode ? 'portal-note-box--warning' : 'portal-note-box--success' }}">
+                    <h2 class="portal-note-box__title">{{ $clearanceSummary['label'] }} ({{ $clearanceSummary['range'] }})</h2>
+                    <p class="portal-note-box__text">
+                        Overall presents: {{ $stats['clearance_present'] }} &bull;
+                        Overall absences: {{ $stats['clearance_absent'] }} &bull;
+                        Students with absences: {{ $stats['students_with_absences'] }}.
+                    </p>
+                </div>
+                <div style="margin-top: 0.75rem;">
+                    <x-button :href="$reportsRoute" variant="secondary" size="sm">Open Full Clearance Report</x-button>
+                </div>
+            </x-card>
+
             <x-card title="Attendance by Event" subtitle="Top events ranked by recorded check-ins this cycle.">
                 <div class="dashboard-chart">
                     <canvas id="attendanceChart" aria-label="Attendance by event chart"></canvas>

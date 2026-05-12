@@ -26,37 +26,30 @@ class SendEventQrEmails implements ShouldQueue
     public function handle(): void
     {
         try {
-            $students = User::query()
+            $studentsQuery = User::query()
                 ->whereHas('eventQrs', function ($query) {
                     $query->where('event_id', $this->event->id)
                         ->whereNull('used_at')
                         ->where('expires_at', '>', now());
                 })
                 ->whereNotNull('email')
-                ->where('email', '!=', '')
-                ->get();
+                ->where('email', '!=', '');
 
-            $successCount = 0;
-            $failedRecipients = [];
+            $total = $studentsQuery->count();
+            Log::info("Dispatching QR email jobs for event {$this->event->id} to {$total} students.");
 
-            Log::info("Sending QR emails for event {$this->event->id} to {$students->count()} students.");
-
-            foreach ($students as $student) {
-                try {
-                    Mail::to($student->email)->send(new EventQrMail($this->event, $student));
-                    $successCount++;
-                } catch (\Throwable $e) {
-                    $failedRecipients[] = $student->email;
-
-                    Log::warning("Failed to send QR email to {$student->email} for event {$this->event->id}: ".$e->getMessage());
+            $studentsQuery->chunk(100, function ($students) {
+                foreach ($students as $student) {
+                    // Since EventQrMail implements ShouldQueue, 
+                    // calling Mail::to()->send() will automatically push to queue.
+                    // But we use ->queue() to be explicit and faster in the loop.
+                    Mail::to($student->email)->queue(new EventQrMail($this->event, $student));
                 }
-            }
+            });
 
-            Log::info("QR email dispatch finished for event {$this->event->id}. Success: {$successCount}. Failed: ".count($failedRecipients).'.', [
-                'failed_recipients' => $failedRecipients,
-            ]);
+            Log::info("All QR email jobs for event {$this->event->id} have been pushed to the queue.");
         } catch (\Throwable $e) {
-            Log::error("Failed to send QR emails for event {$this->event->id}: ".$e->getMessage());
+            Log::error("Failed to dispatch QR email jobs for event {$this->event->id}: ".$e->getMessage());
             throw $e;
         }
     }

@@ -7,20 +7,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{{ asset('ssg-logo.png') }}">
     <link href="/css/welcome.css" rel="stylesheet">
 </head>
 @php
     $currentUser = auth()->user();
-    $kioskUrl = route('login');
+    $kioskUrl = route('kiosk.login');
     $kioskLabel = 'Kiosk Login';
     $kioskCopy = 'Admins and SSG officers sign in to launch the attendance kiosk.';
 
     if ($currentUser?->isAdmin()) {
-        $kioskUrl = route('admin.attendance.index');
         $kioskLabel = 'Open Admin Kiosk';
         $kioskCopy = 'Jump into the admin attendance workspace and open the event kiosk.';
     } elseif ($currentUser?->isOfficer()) {
-        $kioskUrl = route('officer.attendance.index');
         $kioskLabel = 'Open Officer Kiosk';
         $kioskCopy = 'Jump into the officer attendance workspace and open the event kiosk.';
     }
@@ -53,9 +52,7 @@
                     @if ($currentUser?->isAdmin() || $currentUser?->isOfficer())
                         <a href="{{ $kioskUrl }}" class="nav-link nav-link--kiosk">Kiosk</a>
                     @endif
-                    <a href="{{ $kioskUrl }}" class="nav-link nav-link--action">{{ $currentUser?->isAdmin() || $currentUser?->isOfficer() ? 'Open Kiosk' : 'Sign In' }}</a>
                 </div>
-                <a href="{{ $kioskUrl }}" class="nav-btn">{{ $currentUser?->isAdmin() || $currentUser?->isOfficer() ? 'Open Kiosk' : 'Sign In' }}</a>
             </nav>
         </div>
     </header>
@@ -78,10 +75,17 @@
                             <span>Students, officers, move into role-based workspaces.</span>
                         </div>
                     </div>
-                    <div class="hero-actions">
-                        <a href="{{ route('login') }}" class="btn-gold">Open Portal</a>
-                        <a href="{{ $kioskUrl }}" class="btn-kiosk">{{ $kioskLabel }}</a>
-                        <a href="#announcements" class="btn-ghost">View Public Updates</a>
+                    <div class="hero-actions-group">
+                        <div class="hero-actions">
+                            <a href="{{ route('login') }}" class="btn-gold">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:18px;height:18px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                                <span>Sign In to Portal</span>
+                            </a>
+                            <a href="{{ $kioskUrl }}" class="btn-kiosk-ghost">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:18px;height:18px;"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 7h.01"/><path d="M17 7h.01"/><path d="M7 17h.01"/><path d="M17 17h.01"/></svg>
+                                <span>Continue to Kiosk</span>
+                            </a>
+                        </div>
                     </div>
                     <div class="hero-proof">
                         <span>Live public access via ngrok</span>
@@ -114,7 +118,14 @@
                             <span class="hero-kiosk-card__eyebrow">Attendance Kiosk</span>
                             <strong>{{ $kioskLabel }}</strong>
                             <p>{{ $kioskCopy }}</p>
-                            <a href="{{ $kioskUrl }}" class="hero-kiosk-card__link">Continue to kiosk</a>
+                            
+                            <div class="hero-kiosk-card__action-zone">
+                                <span class="hero-kiosk-card__hint">For SSG officers scanning QR attendance.</span>
+                                <a href="{{ $kioskUrl }}" class="hero-kiosk-card__button" aria-label="Launch kiosk mode">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+                                    <span>Launch Kiosk</span>
+                                </a>
+                            </div>
                         </div>
                         <div class="hero-summary-footer">
                             <small>Live campus operations, available anytime, anywhere, on all devices.</small>
@@ -183,6 +194,9 @@
                         </div>
                     @endforelse
                 </div>
+                <div class="section-footer">
+                    <a href="{{ route('login') }}" class="btn-text">View all announcements &rarr;</a>
+                </div>
             </div>
         </section>
 
@@ -222,7 +236,7 @@
             </div>
         </section>
 
-        <section class="public-section portal-band" id="about">
+        <section class="public-section portal-band" id="workspaces">
             <div class="container">
                 <div class="section-head">
                     <div>
@@ -232,48 +246,73 @@
                     <p class="section-copy">Each portal surface is built around a different operating need: public information, student participation, officer publishing, and administrative oversight.</p>
                 </div>
 
-                <div class="portal-grid">
-                    <div class="portal-list">
-                        <div class="portal-item">
-                            <strong>Public</strong>
-                            <span>Open campus updates, public events, and the front-door experience for the SSG system.</span>
+                <div class="role-cards-grid">
+                    <div class="role-card">
+                        <div class="role-card__icon role-card__icon--public">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         </div>
-                        <div class="portal-item">
-                            <strong>Student</strong>
-                            <span>Announcements, events, profile updates, attendance presentation, and concern submission with tracked replies.</span>
-                        </div>
-                        <div class="portal-item">
-                            <strong>Officer</strong>
-                            <span>Announcement and event management, concern handling, and attendance monitoring for operational workflows.</span>
-                        </div>
-                        <div class="portal-item">
-                            <strong>Admin</strong>
-                            <span>Account administration, reporting, attendance oversight, and full management access for the system.</span>
-                        </div>
+                        <strong class="role-card__name">Public</strong>
+                        <span class="role-card__desc">Open campus updates, public events, and the front-door experience for the SSG system.</span>
                     </div>
+                    <div class="role-card">
+                        <div class="role-card__icon role-card__icon--student">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        </div>
+                        <strong class="role-card__name">Student</strong>
+                        <span class="role-card__desc">Announcements, events, profile updates, attendance presentation, and concern submission with tracked replies.</span>
+                    </div>
+                    <div class="role-card">
+                        <div class="role-card__icon role-card__icon--officer">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        </div>
+                        <strong class="role-card__name">Officer</strong>
+                        <span class="role-card__desc">Announcement and event management, concern handling, and attendance monitoring for operational workflows.</span>
+                    </div>
+                    <div class="role-card">
+                        <div class="role-card__icon role-card__icon--admin">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        </div>
+                        <strong class="role-card__name">Admin</strong>
+                        <span class="role-card__desc">Full system configuration, database oversight, permission control, and semester-level timeline synchronization.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-                    <div class="portal-card">
-                        <h3>What the system already handles</h3>
-                        <p>Database-backed content delivery, role-aware routing, scheduled announcement processing, concern replies, and secure attendance token flows.</p>
-                        <div class="portal-card-grid">
-                            <div>
-                                <strong>Announcements</strong>
-                                <span>Draft, scheduled, and published states</span>
-                            </div>
-                            <div>
-                                <strong>Concerns</strong>
-                                <span>Student submission and admin reply visibility</span>
-                            </div>
-                            <div>
-                                <strong>Attendance</strong>
-                                <span>QR-based attendance checks and reporting</span>
-                            </div>
-                            <div>
-                                <strong>Accounts</strong>
-                                <span>Student and officer records with role controls</span>
-                            </div>
+        <section class="vmg-band" id="about">
+            <div class="container">
+                <div class="vmg-head">
+                    <h2 class="vmg-title">Vision, Mission, and Goal</h2>
+                    <p class="vmg-lead">The institutional direction that guides CPSU service delivery, academic quality, and technology-driven development.</p>
+                </div>
+                <div class="vmg-grid">
+                    <article class="vmg-item vmg-item--vision">
+                        <div class="vmg-item__head">
+                            <span class="vmg-item__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="M2 12h2"></path><path d="M20 12h2"></path></svg>
+                            </span>
+                            <h3 class="vmg-item__title">Vision</h3>
                         </div>
-                    </div>
+                        <p class="vmg-item__text">CPSU as the leading technology-driven multi-disciplinary university by 2030.</p>
+                    </article>
+                    <article class="vmg-item vmg-item--mission">
+                        <div class="vmg-item__head">
+                            <span class="vmg-item__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"></path><path d="M4 12h10"></path><path d="M4 18h7"></path><path d="M19 15l2.5 2.5L19 20"></path></svg>
+                            </span>
+                            <h3 class="vmg-item__title">Mission</h3>
+                        </div>
+                        <p class="vmg-item__text">CPSU is committed to producing competent graduates who can generate and extend leading technologies in multi-disciplinary areas beneficial to the community.</p>
+                    </article>
+                    <article class="vmg-item vmg-item--goal">
+                        <div class="vmg-item__head">
+                            <span class="vmg-item__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10H7z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                            </span>
+                            <h3 class="vmg-item__title">Goal</h3>
+                        </div>
+                        <p class="vmg-item__text">To provide efficient, quality, technology-driven, and gender-sensitive products and services.</p>
+                    </article>
                 </div>
             </div>
         </section>
@@ -287,8 +326,14 @@
                         <p>Students, officers, and administrators use the same system with separate dashboards, permissions, and database-backed actions.</p>
                     </div>
                     <div class="cta-actions">
-                        <a href="{{ route('login') }}" class="btn-gold">Sign In to Portal</a>
-                        <a href="{{ $kioskUrl }}" class="btn-kiosk">Attendance Kiosk</a>
+                        <a href="{{ route('login') }}" class="btn-gold">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:18px;height:18px;"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                            <span>Sign In to Portal</span>
+                        </a>
+                        <a href="{{ $kioskUrl }}" class="btn-kiosk btn-kiosk--surface">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:18px;height:18px;"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 7h.01"/><path d="M17 7h.01"/><path d="M7 17h.01"/><path d="M17 17h.01"/></svg>
+                            <span>Continue to Kiosk</span>
+                        </a>
                     </div>
                 </div>
             </div>
@@ -306,9 +351,15 @@
                     </div>
                 </div>
                 <div class="footer-section">
-                    <div class="footer-year">Academic Year {{ now()->format('Y') }}</div>
+                    <div class="footer-links">
+                        <a href="#home">Home</a>
+                        <a href="#announcements">Announcements</a>
+                        <a href="#events">Events</a>
+                        <a href="#about">About</a>
+                    </div>
                 </div>
                 <div class="footer-section">
+                    <div class="footer-year">Academic Year {{ now()->format('Y') }}</div>
                     <div class="footer-copy">&copy; {{ now()->format('Y') }} Supreme Student Government. All rights reserved.</div>
                 </div>
             </div>

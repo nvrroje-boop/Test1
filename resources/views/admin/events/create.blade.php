@@ -18,6 +18,20 @@
             <form method="POST" action="{{ route($managementRoutePrefix.'.events.store') }}" class="portal-form-stack">
                 @csrf
 
+                <div class="portal-note-box">
+                    <h2 class="portal-note-box__title">How to set event time</h2>
+                    <p class="portal-note-box__text">1) Set Event Date and Event Time first.</p>
+                    <p class="portal-note-box__text">2) Attendance windows are optional. Leave them blank and the system will auto-create a standard schedule.</p>
+                    <p class="portal-note-box__text">3) After saving, open the event details page and click Start Attendance for kiosk scanning.</p>
+                </div>
+
+                @if ($clearanceMode)
+                    <div class="portal-note-box portal-note-box--warning">
+                        <h2 class="portal-note-box__title">Clearance mode is active</h2>
+                        <p class="portal-note-box__text">Required attendance events are temporarily locked during clearance. You may still post optional events.</p>
+                    </div>
+                @endif
+
                 <div class="portal-form-grid">
                     <div class="field field--full">
                         <label for="event_title">Title</label>
@@ -43,6 +57,20 @@
                     </div>
 
                     <div class="field">
+                        <label for="semester_id">Semester</label>
+                        <select id="semester_id" name="semester_id">
+                            <option value="">Auto-detect by date</option>
+                            @foreach ($semesters as $semester)
+                                <option value="{{ $semester->id }}" @selected((int) old('semester_id', (string) $activeSemesterId) === $semester->id)>
+                                    {{ $semester->name }} ({{ $semester->start_date->format('M d, Y') }} - {{ $semester->end_date->format('M d, Y') }})
+                                </option>
+                            @endforeach
+                        </select>
+                        <p class="portal-helper">Use the matching semester so attendance and clearance reports stay accurate.</p>
+                        @error('semester_id')<span class="error">{{ $message }}</span>@enderror
+                    </div>
+
+                    <div class="field">
                         <label for="event_date">Date</label>
                         <input id="event_date" name="event_date" type="date" value="{{ old('event_date') }}" required>
                         @error('event_date')<span class="error">{{ $message }}</span>@enderror
@@ -51,6 +79,7 @@
                     <div class="field">
                         <label for="event_time">Time</label>
                         <input id="event_time" name="event_time" type="time" value="{{ old('event_time') }}" required>
+                        <p class="portal-helper">Use your local time. Example: 13:30 means 1:30 PM.</p>
                         @error('event_time')<span class="error">{{ $message }}</span>@enderror
                     </div>
 
@@ -81,6 +110,7 @@
                     <div class="field">
                         <label for="attendance_time_in_starts_at">Time-In Starts</label>
                         <input id="attendance_time_in_starts_at" name="attendance_time_in_starts_at" type="time" value="{{ old('attendance_time_in_starts_at') }}">
+                        <p class="portal-helper">Optional. Leave blank to auto-fill from Event Time.</p>
                         @error('attendance_time_in_starts_at')<span class="error">{{ $message }}</span>@enderror
                     </div>
 
@@ -110,6 +140,7 @@
                 </div>
 
                 <div class="actions">
+                    <button type="button" id="eventAutoSchedule" class="btn btn-secondary">Auto-fill Attendance Times</button>
                     <x-button :href="route($managementRoutePrefix.'.events.index')" variant="secondary">Cancel</x-button>
                     <x-button type="submit">Create Event</x-button>
                 </div>
@@ -117,3 +148,48 @@
         </x-card>
     </div>
 @endsection
+
+@push('page-js')
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const eventTimeInput = document.getElementById('event_time');
+        const autoFillButton = document.getElementById('eventAutoSchedule');
+        const fields = {
+            timeInStart: document.getElementById('attendance_time_in_starts_at'),
+            timeInEnd: document.getElementById('attendance_time_in_ends_at'),
+            lateAfter: document.getElementById('attendance_late_after'),
+            timeOutStart: document.getElementById('attendance_time_out_starts_at'),
+            timeOutEnd: document.getElementById('attendance_time_out_ends_at'),
+        };
+
+        const shiftMinutes = (baseTime, minutes) => {
+            const [hour, minute] = String(baseTime || '').split(':').map(Number);
+            if (Number.isNaN(hour) || Number.isNaN(minute)) {
+                return '';
+            }
+
+            const base = new Date(2000, 0, 1, hour, minute, 0, 0);
+            base.setMinutes(base.getMinutes() + minutes);
+
+            const outHour = String(base.getHours()).padStart(2, '0');
+            const outMinute = String(base.getMinutes()).padStart(2, '0');
+            return `${outHour}:${outMinute}`;
+        };
+
+        autoFillButton?.addEventListener('click', () => {
+            const eventTime = eventTimeInput?.value || '';
+
+            if (!eventTime) {
+                window.alert('Set Event Time first, then click Auto-fill Attendance Times.');
+                return;
+            }
+
+            if (fields.timeInStart) fields.timeInStart.value = shiftMinutes(eventTime, -30);
+            if (fields.timeInEnd) fields.timeInEnd.value = shiftMinutes(eventTime, 10);
+            if (fields.lateAfter) fields.lateAfter.value = shiftMinutes(eventTime, 0);
+            if (fields.timeOutStart) fields.timeOutStart.value = shiftMinutes(eventTime, 110);
+            if (fields.timeOutEnd) fields.timeOutEnd.value = shiftMinutes(eventTime, 150);
+        });
+    });
+</script>
+@endpush

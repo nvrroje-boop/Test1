@@ -71,6 +71,8 @@ class ConcernController extends Controller
                 'Your concern "'.$record->title.'" has a new update.',
                 'concern',
                 route('student.concerns.show', $record->id),
+                null,
+                $record->id,
             );
         }
 

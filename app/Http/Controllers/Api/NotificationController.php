@@ -22,18 +22,24 @@ class NotificationController extends Controller
     {
         $user = $request->user();
         $notifications = $this->notificationService->latestForUser($user, 20);
+        $mapped = $notifications->map(fn($n) => [
+            'id' => $n->id,
+            'title' => $n->title,
+            'message' => $n->message,
+            'type' => $n->type,
+            'related_id' => $n->related_id,
+            'link' => $n->link,
+            'read' => $n->read_at !== null,
+            'created_at' => $n->created_at->diffForHumans(),
+        ]);
+        $unreadCount = $this->notificationService->unreadCountForUser($user);
 
         return response()->json([
-            'data' => $notifications->map(fn($n) => [
-                'id' => $n->id,
-                'title' => $n->title,
-                'message' => $n->message,
-                'type' => $n->type,
-                'link' => $n->link,
-                'read' => $n->read_at !== null,
-                'created_at' => $n->created_at->diffForHumans(),
-            ]),
-            'unread_count' => $this->notificationService->unreadCountForUser($user),
+            'count' => $unreadCount,
+            'unread' => $unreadCount,
+            'unread_count' => $unreadCount,
+            'notifications' => $mapped->values(),
+            'data' => $mapped->values(),
         ]);
     }
 

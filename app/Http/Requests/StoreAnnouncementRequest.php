@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Section;
+use App\Support\PublicContentQuality;
 use App\Support\StudentSectionRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,9 +18,36 @@ class StoreAnnouncementRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'title' => ['required', 'string', 'max:255'],
-            'message' => ['required', 'string', 'min:20'],
-            'description' => ['nullable', 'string', 'max:255'],
+            'title' => [
+                'required',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! PublicContentQuality::isMeaningful((string) $value, 2)) {
+                        $fail('The announcement title looks like placeholder content. Please enter a meaningful title.');
+                    }
+                },
+            ],
+            'message' => [
+                'required',
+                'string',
+                'min:20',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! PublicContentQuality::isMeaningful((string) $value, 4)) {
+                        $fail('The announcement message looks like placeholder content. Please enter a meaningful message.');
+                    }
+                },
+            ],
+            'description' => [
+                'nullable',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value !== null && ! PublicContentQuality::isMeaningful((string) $value, 3)) {
+                        $fail('The announcement description looks like placeholder content. Please enter a meaningful description.');
+                    }
+                },
+            ],
             'visibility' => ['nullable', Rule::in(['public', 'private'])],
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
             'created_by_user_id' => ['nullable', 'integer', 'exists:users,id'],

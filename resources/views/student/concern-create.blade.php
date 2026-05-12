@@ -9,7 +9,7 @@
 @section('content')
 <section class="student-concern-create">
     <h1 class="student-concern-create__title">Submit a Concern</h1>
-    <form class="student-concern-create__form" method="POST" action="{{ route('student.concern.store') }}">
+    <form class="student-concern-create__form" method="POST" action="{{ route('student.concerns.store') }}">
         @csrf
         <div class="student-concern-create__group">
             <label for="subject" class="student-concern-create__label">Subject</label>

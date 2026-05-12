@@ -1,12 +1,13 @@
-@extends('layouts.admin')
+@extends('layouts.app')
 
 @section('title', 'Attendance Analytics')
+@section('page_title', 'Attendance Analytics')
+@section('page_subtitle', 'Track event participation, QR usage, and attendance trends.')
 
 @section('content')
 <div class="container mx-auto px-4 py-8">
-    <h1 class="text-3xl font-bold mb-8">📊 Attendance Analytics Dashboard</h1>
+    <h1 class="text-3xl font-bold mb-8">Attendance Analytics Dashboard</h1>
 
-    <!-- Key Metrics -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
         <div class="bg-white rounded-lg shadow p-6">
             <div class="flex items-center justify-between">
@@ -14,7 +15,7 @@
                     <p class="text-gray-600 text-sm">Total Events</p>
                     <p class="text-3xl font-bold">{{ $totalEvents }}</p>
                 </div>
-                <div class="text-blue-500 text-4xl">📅</div>
+                <div class="text-blue-500 text-4xl">EV</div>
             </div>
         </div>
 
@@ -24,7 +25,7 @@
                     <p class="text-gray-600 text-sm">Total Students</p>
                     <p class="text-3xl font-bold">{{ $totalStudents }}</p>
                 </div>
-                <div class="text-green-500 text-4xl">👥</div>
+                <div class="text-green-500 text-4xl">ST</div>
             </div>
         </div>
 
@@ -34,7 +35,7 @@
                     <p class="text-gray-600 text-sm">Total Attendances</p>
                     <p class="text-3xl font-bold">{{ $totalAttendances }}</p>
                 </div>
-                <div class="text-purple-500 text-4xl">✅</div>
+                <div class="text-purple-500 text-4xl">AT</div>
             </div>
         </div>
 
@@ -44,12 +45,11 @@
                     <p class="text-gray-600 text-sm">Overall Rate</p>
                     <p class="text-3xl font-bold">{{ $overallAttendanceRate }}%</p>
                 </div>
-                <div class="text-orange-500 text-4xl">📈</div>
+                <div class="text-orange-500 text-4xl">RT</div>
             </div>
         </div>
     </div>
 
-    <!-- QR Code Statistics -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
         <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg shadow p-6">
             <p class="text-blue-600 font-semibold text-sm mb-2">QR Codes Generated</p>
@@ -72,25 +72,21 @@
         </div>
     </div>
 
-    <!-- Charts Section -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        <!-- Attendance Trend Chart -->
         <div class="bg-white rounded-lg shadow p-6">
-            <h2 class="text-xl font-semibold mb-4">📈 Attendance Trend (Last 7 Days)</h2>
+            <h2 class="text-xl font-semibold mb-4">Attendance Trend (Last 7 Days)</h2>
             <canvas id="attendanceTrendChart" height="80"></canvas>
         </div>
 
-        <!-- Department Distribution -->
         <div class="bg-white rounded-lg shadow p-6">
-            <h2 class="text-xl font-semibold mb-4">🏢 Attendance by Department</h2>
+            <h2 class="text-xl font-semibold mb-4">Attendance by Department</h2>
             <canvas id="departmentChart" height="80"></canvas>
         </div>
     </div>
 
-    <!-- Recent Events Table -->
     <div class="bg-white rounded-lg shadow overflow-hidden">
         <div class="px-6 py-4 border-b border-gray-200">
-            <h2 class="text-xl font-semibold">📅 Recent Events</h2>
+            <h2 class="text-xl font-semibold">Recent Events</h2>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full">
@@ -127,7 +123,7 @@
                                     href="{{ route('admin.attendance.event', $event['id']) }}"
                                     class="text-blue-600 hover:text-blue-800 font-semibold text-sm"
                                 >
-                                    View Details →
+                                    View Details ->
                                 </a>
                             </td>
                         </tr>
@@ -146,7 +142,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    // Attendance Trend Chart
     const trendCtx = document.getElementById('attendanceTrendChart')?.getContext('2d');
     if (trendCtx) {
         const trendData = @json($attendanceTrend);
@@ -185,7 +180,6 @@
         });
     }
 
-    // Department Chart
     const deptCtx = document.getElementById('departmentChart')?.getContext('2d');
     if (deptCtx) {
         const deptData = @json($departmentStats);

@@ -20,9 +20,13 @@ class SectionSeeder extends Seeder
 
     public function run(): void
     {
-        $departments = ['BSIT', 'BEED', 'BSAB'];
+        $departments = [
+            'College of Computer Studies' => 'BSIT',
+            'College of Teacher Education' => 'BEED',
+            'College of Agriculture & Forestry' => 'BSAB',
+        ];
 
-        foreach ($departments as $deptName) {
+        foreach ($departments as $deptName => $acronym) {
             $department = Department::query()
                 ->where('department_name', $deptName)
                 ->first();
@@ -30,7 +34,7 @@ class SectionSeeder extends Seeder
             if ($department) {
                 foreach (self::YEAR_SECTION_MAP as $year => $letters) {
                     foreach ($letters as $letter) {
-                        $sectionName = $deptName.' '.$year.$letter;
+                        $sectionName = $acronym.' '.$year.$letter;
                         Section::query()->updateOrCreate(
                             ['section_name' => $sectionName],
                             [

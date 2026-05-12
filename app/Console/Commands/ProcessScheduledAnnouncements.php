@@ -26,7 +26,7 @@ class ProcessScheduledAnnouncements extends Command
                 'sent_at' => now(),
             ]);
 
-            SendAnnouncementEmails::dispatch($announcement->id);
+            SendAnnouncementEmails::dispatchSync($announcement->id);
         }
 
         $this->info("Processed {$announcements->count()} scheduled announcement(s).");

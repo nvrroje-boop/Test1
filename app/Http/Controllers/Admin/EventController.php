@@ -8,6 +8,8 @@ use App\Jobs\SendEventNotificationEmails;
 use App\Jobs\SendEventQrEmails;
 use App\Models\Event;
 use App\Models\EventAttendance;
+use App\Models\Semester;
+use App\Services\AcademicTimelineService;
 use App\Services\EventAttendanceWorkflowService;
 use App\Services\QrCodeService;
 use App\Services\StudentService;
@@ -19,7 +21,7 @@ class EventController extends Controller
     public function index(): View
     {
         $events = Event::query()
-            ->with('department')
+            ->with(['department', 'semester'])
             ->withCount(['eventQrs', 'attendances'])
             ->orderByDesc('event_date')
             ->orderByDesc('event_time')
@@ -50,18 +52,43 @@ class EventController extends Controller
         ]);
     }
 
-    public function create(StudentService $studentService): View
+    public function create(StudentService $studentService, AcademicTimelineService $timelineService): View
     {
+        $activeSemester = $timelineService->getActiveSemester();
+
         return view('admin.events.create', [
             'departments' => $studentService->getDepartments(),
+            'semesters' => Semester::query()->orderByDesc('start_date')->get(),
+            'activeSemesterId' => $activeSemester?->id,
+            'clearanceMode' => $timelineService->isClearanceMode($activeSemester),
         ]);
     }
 
-    public function store(StoreEventRequest $request, EventAttendanceWorkflowService $attendanceWorkflow): RedirectResponse
+    public function store(
+        StoreEventRequest $request,
+        EventAttendanceWorkflowService $attendanceWorkflow,
+        AcademicTimelineService $timelineService
+    ): RedirectResponse
     {
         $validated = $attendanceWorkflow->applyScheduleDefaults($request->validated());
         $validated['created_by_user_id'] = $request->user()?->id ?? $validated['created_by_user_id'] ?? 1;
         $validated['attendance_required'] = (bool) ($validated['attendance_required'] ?? true);
+        $validated['semester_id'] = $validated['semester_id']
+            ?? $timelineService->defaultSemesterForEventDate((string) $validated['event_date'])?->id
+            ?? $timelineService->getActiveSemester()?->id;
+
+        $semester = isset($validated['semester_id']) ? Semester::query()->find($validated['semester_id']) : null;
+        if ($semester !== null && ! $this->isDateWithinSemester((string) $validated['event_date'], $semester)) {
+            return back()
+                ->withInput()
+                ->with('error', 'Event date is outside the selected semester range.');
+        }
+
+        if ($validated['attendance_required'] && $timelineService->isClearanceMode($semester)) {
+            return back()
+                ->withInput()
+                ->with('error', 'Clearance mode is active. Required attendance events are temporarily locked.');
+        }
 
         $event = Event::query()->create($validated);
 
@@ -72,7 +99,7 @@ class EventController extends Controller
             ->with('success', 'Event created successfully.');
     }
 
-    public function edit(int $event, StudentService $studentService): View
+    public function edit(int $event, StudentService $studentService, AcademicTimelineService $timelineService): View
     {
         $record = Event::query()
             ->withCount(['eventQrs', 'attendances'])
@@ -81,15 +108,40 @@ class EventController extends Controller
         return view('admin.events.edit', [
             'event' => $record,
             'departments' => $studentService->getDepartments(),
+            'semesters' => Semester::query()->orderByDesc('start_date')->get(),
+            'activeSemesterId' => $timelineService->getActiveSemester()?->id,
+            'clearanceMode' => $timelineService->isClearanceMode($record->semester),
         ]);
     }
 
-    public function update(StoreEventRequest $request, int $event, EventAttendanceWorkflowService $attendanceWorkflow): RedirectResponse
+    public function update(
+        StoreEventRequest $request,
+        int $event,
+        EventAttendanceWorkflowService $attendanceWorkflow,
+        AcademicTimelineService $timelineService
+    ): RedirectResponse
     {
         $record = Event::query()->findOrFail($event);
         $validated = $attendanceWorkflow->applyScheduleDefaults($request->validated());
         $validated['created_by_user_id'] = $request->user()?->id ?? $record->created_by_user_id;
         $validated['attendance_required'] = (bool) ($validated['attendance_required'] ?? true);
+        $validated['semester_id'] = $validated['semester_id']
+            ?? $timelineService->defaultSemesterForEventDate((string) $validated['event_date'])?->id
+            ?? $record->semester_id
+            ?? $timelineService->getActiveSemester()?->id;
+
+        $semester = isset($validated['semester_id']) ? Semester::query()->find($validated['semester_id']) : null;
+        if ($semester !== null && ! $this->isDateWithinSemester((string) $validated['event_date'], $semester)) {
+            return back()
+                ->withInput()
+                ->with('error', 'Event date is outside the selected semester range.');
+        }
+
+        if ($validated['attendance_required'] && $timelineService->isClearanceMode($semester)) {
+            return back()
+                ->withInput()
+                ->with('error', 'Clearance mode is active. Required attendance events are temporarily locked.');
+        }
 
         $record->update($validated);
 
@@ -123,5 +175,11 @@ class EventController extends Controller
     private function notifyAudience(Event $event): void
     {
         SendEventNotificationEmails::dispatch($event->id);
+    }
+
+    private function isDateWithinSemester(string $eventDate, Semester $semester): bool
+    {
+        return $eventDate >= $semester->start_date->toDateString()
+            && $eventDate <= $semester->end_date->toDateString();
     }
 }

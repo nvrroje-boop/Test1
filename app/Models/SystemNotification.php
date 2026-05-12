@@ -17,6 +17,7 @@ class SystemNotification extends Model
         'message',
         'type',
         'target_role',
+        'related_id',
         'event_id',
         'link',
         'read_at',
@@ -25,6 +26,7 @@ class SystemNotification extends Model
     protected function casts(): array
     {
         return [
+            'related_id' => 'integer',
             'read_at' => 'datetime',
         ];
     }
@@ -44,16 +46,17 @@ class SystemNotification extends Model
         $roleKey = $user->notificationRoleKey();
 
         return $query->where(function (Builder $builder) use ($user, $roleKey): void {
-            $builder->where('user_id', $user->id);
+            $builder->where('system_notifications.user_id', $user->id);
 
             $builder->orWhere(function (Builder $broadcast) use ($roleKey): void {
-                $broadcast->whereNull('user_id');
+                $broadcast->whereNull('system_notifications.user_id');
 
                 if ($roleKey !== null) {
                     $broadcast->where(function (Builder $roleQuery) use ($roleKey): void {
                         $roleQuery
-                            ->whereNull('target_role')
-                            ->orWhere('target_role', $roleKey);
+                            ->whereNull('system_notifications.target_role')
+                            ->orWhere('system_notifications.target_role', 'all')
+                            ->orWhere('system_notifications.target_role', $roleKey);
                     });
                 }
             });

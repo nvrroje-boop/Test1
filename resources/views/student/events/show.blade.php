@@ -6,6 +6,49 @@
 
 @push('page-css')
 <link href="{{ asset('css/detail-pages.css') }}" rel="stylesheet">
+<style>
+    .student-event-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+    }
+
+    .student-event-actions--sticky {
+        display: none;
+    }
+
+    .student-qr-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        justify-content: center;
+        margin-top: 0.75rem;
+    }
+
+    @media (max-width: 768px) {
+        .student-event-actions--sticky {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 120;
+            display: flex;
+            gap: 0.55rem;
+            padding: 0.7rem;
+            background: rgba(255, 255, 255, 0.96);
+            border-top: 1px solid rgba(15, 45, 28, 0.12);
+            backdrop-filter: blur(12px);
+        }
+
+        .student-event-actions--sticky .portal-button {
+            flex: 1 1 0;
+        }
+
+        .portal-detail-stack {
+            padding-bottom: 5rem;
+        }
+    }
+</style>
 @endpush
 
 @section('content')
@@ -17,7 +60,7 @@
                     {{ optional($event->event_date)->format('F d, Y') ?? $event->event_date }} at {{ $event->event_time }}
                 </p>
             </div>
-            <div class="portal-inline-actions">
+            <div class="portal-inline-actions student-event-actions">
                 <x-button :href="route('student.events.index')" variant="secondary">Back to Events</x-button>
             </div>
         </section>
@@ -76,20 +119,52 @@
 
                     <div class="portal-note-box">
                         <h2 class="portal-note-box__title">Attendance Instructions</h2>
-                        <p class="portal-note-box__text">Present your student QR at the kiosk so an Admin or SSG Officer can record your attendance. If the secure event QR is active on site, you can also use the self-check-in link below.</p>
+                        <p class="portal-note-box__text">Present your event QR code at the kiosk or to an Admin/SSG Officer to record your attendance.</p>
                     </div>
 
                     @if (!empty($studentQrImage))
                         <div style="max-width: 240px; margin: 0 auto;">
-                            <img src="{{ $studentQrImage }}" alt="Student QR pass" style="border-radius: 18px; background: #fff; padding: 1rem;">
+                            <img id="eventStudentQr" src="{{ $studentQrImage }}" alt="Student QR pass" style="border-radius: 18px; background: #fff; padding: 1rem;">
+                            <div class="student-qr-actions">
+                                <a href="{{ $studentQrImage }}" download="student-qr-pass.png" class="portal-button portal-button--secondary portal-button--sm">
+                                    <i class="fas fa-download" aria-hidden="true"></i>
+                                    <span>Download QR</span>
+                                </a>
+                                <button type="button" class="portal-button portal-button--ghost portal-button--sm" id="eventQrFullscreenBtn">
+                                    <i class="fas fa-expand" aria-hidden="true"></i>
+                                    <span>Full Screen</span>
+                                </button>
+                            </div>
                         </div>
                     @endif
 
-                    @if ($event->attendance_active && filled($event->attendance_token) && $event->attendance_token_expires_at !== null)
-                        <x-button :href="route('student.events.self-scan', ['event' => $event->id, 'token' => $event->attendance_token, 'expires' => $event->attendance_token_expires_at->timestamp])">Self Check-In</x-button>
-                    @endif
+
                 </div>
             </x-card>
         </section>
+
+        <div class="student-event-actions--sticky">
+            <x-button :href="route('student.events.index')" variant="secondary" size="sm">Back</x-button>
+        </div>
     </div>
 @endsection
+
+@push('page-js')
+<script>
+    (() => {
+        const fullscreenBtn = document.getElementById('eventQrFullscreenBtn');
+        const qrImage = document.getElementById('eventStudentQr');
+
+        fullscreenBtn?.addEventListener('click', async () => {
+            if (!qrImage) return;
+            try {
+                if (qrImage.requestFullscreen) {
+                    await qrImage.requestFullscreen();
+                }
+            } catch (_) {
+                // no-op
+            }
+        });
+    })();
+</script>
+@endpush

@@ -256,10 +256,19 @@ class EmailDebugger
      */
     public static function diagnoseError(string $errorMessage): array
     {
-        // Extract error code
+        // Extract SMTP code from formats like "[535]", `code "535"`, or leading "535-".
         $matches = [];
-        preg_match('/\[(\d{3})\]/', $errorMessage, $matches);
-        $errorCode = $matches[1] ?? null;
+        preg_match('/\[(\d{3})\]|code\s+"(\d{3})"|(^|\s)(\d{3})[-\s]/i', $errorMessage, $matches);
+        $errorCode = $matches[1] ?? $matches[2] ?? $matches[4] ?? null;
+
+        if ($errorCode === null || $errorCode === '') {
+            foreach (array_keys(self::ERROR_DIAGNOSTICS) as $knownCode) {
+                if (str_contains($errorMessage, (string) $knownCode)) {
+                    $errorCode = (string) $knownCode;
+                    break;
+                }
+            }
+        }
 
         $diagnosis = [
             'raw_error' => $errorMessage,

@@ -19,7 +19,7 @@ class AdminSeeder extends Seeder
             'role_name' => User::ROLE_ADMIN,
         ]);
 
-        $deptBSIT = Department::query()->where('department_name', 'BSIT')->first();
+        $deptBSIT = Department::query()->where('department_name', 'College of Computer Studies')->first();
 
         if ($deptBSIT && $adminRole) {
             User::query()->firstOrCreate(

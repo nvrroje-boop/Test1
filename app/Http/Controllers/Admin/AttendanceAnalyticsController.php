@@ -8,8 +8,8 @@ use App\Models\Event;
 use App\Models\EventQr;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AttendanceAnalyticsController extends Controller
 {
@@ -136,6 +136,74 @@ class AttendanceAnalyticsController extends Controller
             'totalStudents' => $totalStudents,
             'departmentBreakdown' => $departmentBreakdown,
             'hourlyDistribution' => $hourlyDistribution,
+        ]);
+    }
+
+    public function exportEvent(Event $event): StreamedResponse
+    {
+        $attendances = $event->attendances()
+            ->with(['student.department'])
+            ->orderByDesc('last_scanned_at')
+            ->orderByDesc('time_in')
+            ->get();
+
+        $filename = 'attendance-event-'.$event->id.'-'.now()->format('Ymd_His').'.csv';
+
+        return response()->streamDownload(function () use ($attendances): void {
+            $handle = fopen('php://output', 'w');
+
+            fputcsv($handle, [
+                'Student Name',
+                'Student Number',
+                'Department',
+                'Email',
+                'Status',
+                'Time In',
+                'Time Out',
+                'Last Scanned At',
+            ]);
+
+            foreach ($attendances as $attendance) {
+                fputcsv($handle, [
+                    $attendance->student?->name ?? 'Unknown student',
+                    $attendance->student?->student_number ?? 'N/A',
+                    $attendance->student?->department?->department_name ?? 'N/A',
+                    $attendance->student?->email ?? 'N/A',
+                    ucfirst((string) ($attendance->status ?? 'present')),
+                    optional($attendance->time_in)->format('Y-m-d H:i:s') ?? '',
+                    optional($attendance->time_out)->format('Y-m-d H:i:s') ?? '',
+                    optional($attendance->last_scanned_at ?? $attendance->time_in ?? $attendance->scanned_at)->format('Y-m-d H:i:s') ?? '',
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function printEvent(Event $event): View
+    {
+        $attendances = $event->attendances()
+            ->with(['student.department'])
+            ->orderBy('time_in')
+            ->get();
+
+        $totalStudents = User::query()
+            ->whereHas('role', fn ($query) => $query->where('role_name', 'Student'))
+            ->count();
+
+        $attendanceCount = $attendances->count();
+        $attendanceRate = $totalStudents > 0
+            ? round(($attendanceCount / $totalStudents) * 100, 2)
+            : 0;
+
+        return view('admin.analytics.event-print', [
+            'event' => $event,
+            'attendances' => $attendances,
+            'attendanceCount' => $attendanceCount,
+            'totalStudents' => $totalStudents,
+            'attendanceRate' => $attendanceRate,
         ]);
     }
 }

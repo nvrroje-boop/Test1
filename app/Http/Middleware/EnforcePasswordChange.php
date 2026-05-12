@@ -12,7 +12,7 @@ class EnforcePasswordChange
     {
         $user = $request->user();
 
-        if ($user === null || ! $user->must_change_password) {
+        if ($user === null || ! $user->must_change_password || $user->isStudentPortalUser()) {
             return $next($request);
         }
 

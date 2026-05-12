@@ -37,6 +37,7 @@ class ConcernReplyMail extends Mailable
                 'concernTitle' => $this->concernTitle,
                 'replyMessage' => $this->replyMessage,
                 'concernsUrl' => $this->concernsUrl,
+                'loginUrl' => config('app.url').'/login',
             ],
         );
     }

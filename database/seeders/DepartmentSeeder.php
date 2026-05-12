@@ -13,9 +13,9 @@ class DepartmentSeeder extends Seeder
     public function run(): void
     {
         foreach ([
-            'BSIT',
-            'BEED',
-            'BSAB',
+            'College of Computer Studies',
+            'College of Teacher Education',
+            'College of Agriculture & Forestry',
         ] as $departmentName) {
             Department::query()->firstOrCreate([
                 'department_name' => $departmentName,

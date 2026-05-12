@@ -572,3 +572,294 @@
         min-height: 50px !important;
     }
 }
+
+/* =============================================================================
+   UX IMPROVEMENTS — Student Dashboard
+   (1) CTA hierarchy  (2) Identity ribbon  (3) Metrics band
+   (4) Attendance pill  (5) Clearance badge  (6) Illustrated empty states
+   ========================================================================== */
+
+/* ------------------------------------------------------------------
+   (1) Hero CTA hierarchy — accent / primary / ghost visual split
+   ------------------------------------------------------------------ */
+
+.dashboard-hero__actions .btn--accent,
+.dashboard-hero__actions a.btn--accent,
+.dashboard-hero__actions button.btn--accent {
+    background: linear-gradient(135deg, #f5d060 0%, #e4a906 100%) !important;
+    color: #0f2d1c !important;
+    border: none !important;
+    box-shadow: 0 4px 18px rgba(228, 169, 6, 0.38) !important;
+    font-weight: 700 !important;
+    transform: scale(1.02);
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+.dashboard-hero__actions .btn--accent:hover,
+.dashboard-hero__actions a.btn--accent:hover {
+    transform: scale(1.05) !important;
+    box-shadow: 0 6px 24px rgba(228, 169, 6, 0.5) !important;
+}
+
+.dashboard-hero__actions .btn--ghost,
+.dashboard-hero__actions a.btn--ghost,
+.dashboard-hero__actions button.btn--ghost {
+    background: rgba(245, 237, 224, 0.07) !important;
+    border: 1.5px solid rgba(245, 237, 224, 0.28) !important;
+    color: rgba(245, 237, 224, 0.9) !important;
+    transition: background 0.18s ease, border-color 0.18s ease !important;
+}
+.dashboard-hero__actions .btn--ghost:hover,
+.dashboard-hero__actions a.btn--ghost:hover {
+    background: rgba(245, 237, 224, 0.15) !important;
+    border-color: rgba(245, 237, 224, 0.5) !important;
+}
+
+/* ------------------------------------------------------------------
+   (2) Sticky identity ribbon
+   ------------------------------------------------------------------ */
+
+.dashboard-identity-ribbon {
+    position: sticky;
+    top: 72px;
+    z-index: 100;
+    /* Break out of .portal-content padding to go full-width */
+    margin: 0 calc(-1 * var(--space-md)) 1rem;
+    padding: 0.55rem var(--space-md);
+    background: rgba(15, 45, 28, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(245, 237, 224, 0.1);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.22);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.dashboard-identity-ribbon__line {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.dashboard-identity-ribbon__avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f5d060, #e4a906);
+    color: #0f2d1c;
+    font-size: 0.75rem;
+    font-weight: 800;
+    flex-shrink: 0;
+    margin-right: 0.55rem;
+    vertical-align: middle;
+}
+
+.dashboard-identity-ribbon__name {
+    color: var(--cream, #f5ede0);
+    font-weight: 700;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex-shrink: 1;
+}
+
+.dashboard-identity-ribbon__sep {
+    color: rgba(245, 237, 224, 0.35);
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+.dashboard-identity-ribbon__meta {
+    color: rgba(245, 237, 224, 0.72);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* Hide sep/meta on very small screens to keep the ribbon on one line */
+@media (max-width: 480px) {
+    .dashboard-identity-ribbon__sep,
+    .dashboard-identity-ribbon__meta {
+        display: none;
+    }
+}
+
+/* ------------------------------------------------------------------
+   (3) Metrics section — subtle green-tinted background band
+   ------------------------------------------------------------------ */
+
+.dashboard__metrics {
+    padding: 1.5rem 1.25rem;
+    border-radius: 20px;
+    background: linear-gradient(135deg,
+        rgba(24, 70, 45, 0.06) 0%,
+        rgba(15, 45, 28, 0.03) 100%);
+    border: 1px solid rgba(24, 70, 45, 0.1);
+}
+
+/* ------------------------------------------------------------------
+   (4) Attendance status pill
+   ------------------------------------------------------------------ */
+
+.attendance-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-top: 0.25rem;
+}
+
+.attendance-pill--on-track {
+    background: rgba(34, 197, 94, 0.12);
+    color: #16a34a;
+    border: 1px solid rgba(34, 197, 94, 0.25);
+}
+
+.attendance-pill--at-risk {
+    background: rgba(251, 146, 60, 0.12);
+    color: #c2410c;
+    border: 1px solid rgba(251, 146, 60, 0.25);
+}
+
+/* ------------------------------------------------------------------
+   (5) Clearance status — semantic badge + context text
+   ------------------------------------------------------------------ */
+
+.clearance-status-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.clearance-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    width: fit-content;
+}
+
+.clearance-badge--cleared {
+    background: rgba(34, 197, 94, 0.15);
+    color: #15803d;
+    border: 1.5px solid rgba(34, 197, 94, 0.3);
+}
+
+.clearance-badge--not-cleared {
+    background: rgba(239, 68, 68, 0.13);
+    color: #b91c1c;
+    border: 1.5px solid rgba(239, 68, 68, 0.28);
+}
+
+.clearance-badge--review {
+    background: rgba(251, 191, 36, 0.15);
+    color: #92400e;
+    border: 1.5px solid rgba(251, 191, 36, 0.3);
+}
+
+.clearance-status-block__info {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--text-muted, #6b7280);
+}
+
+/* ------------------------------------------------------------------
+   (6) Illustrated empty states
+   ------------------------------------------------------------------ */
+
+.dashboard-list__empty--illustrated {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 2.25rem 1.5rem;
+    text-align: center;
+}
+
+.dashboard-empty-icon {
+    width: 52px;
+    height: 52px;
+    color: var(--primary, #18462d);
+    opacity: 0.45;
+}
+
+.dashboard-empty-icon__title {
+    font-size: 0.97rem;
+    font-weight: 700;
+    color: var(--text-main, #1a2e23);
+}
+
+.dashboard-list__empty--illustrated .dashboard-list__note {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--text-muted, #6b7280);
+    max-width: 30ch;
+    line-height: 1.55;
+}
+
+.dashboard-empty-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.35rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--primary, #18462d);
+    text-decoration: none;
+    border-bottom: 1.5px solid transparent;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.dashboard-empty-cta:hover {
+    border-bottom-color: var(--primary, #18462d);
+    color: #0f2d1c;
+}
+
+/* ------------------------------------------------------------------
+   Responsive overrides for ribbon + metrics band
+   ------------------------------------------------------------------ */
+
+@media (min-width: 640px) {
+    .dashboard-identity-ribbon {
+        margin: 0 calc(-1 * var(--space-lg)) 1rem;
+        padding: 0.6rem var(--space-lg);
+    }
+}
+
+@media (min-width: 1024px) {
+    .dashboard-identity-ribbon {
+        margin: 0 calc(-1 * var(--space-xl)) 1rem;
+        padding: 0.6rem var(--space-xl);
+    }
+
+    .dashboard__metrics {
+        padding: 2rem;
+    }
+}
+
+@media (min-width: 1280px) {
+    .dashboard-identity-ribbon {
+        margin: 0 calc(-1 * var(--space-2xl)) 1rem;
+        padding: 0.6rem var(--space-2xl);
+    }
+}

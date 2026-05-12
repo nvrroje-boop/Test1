@@ -10,8 +10,8 @@
         </button>
         <div class="nav__menu">
             <a href="{{ route('welcome') }}" class="nav__item">Home</a>
-            <a href="{{ route('student.events') }}" class="nav__item">Events</a>
-            <a href="{{ route('student.announcements') }}" class="nav__item">Announcements</a>
+            <a href="{{ route('student.events.index') }}" class="nav__item">Events</a>
+            <a href="{{ route('student.announcements.index') }}" class="nav__item">Announcements</a>
             @auth
                 @role('admin')
                     <a href="{{ route('admin.dashboard') }}" class="nav__item">Admin</a>

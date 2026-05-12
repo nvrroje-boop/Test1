@@ -7,22 +7,72 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{{ asset('ssg-logo.png') }}">
     <link href="/css/design-system.css" rel="stylesheet">
-    @livewireStyles
     <style>
         .auth-page {
             min-height: 100vh;
-            background:
+            background: 
                 radial-gradient(circle at top left, rgba(84, 179, 110, 0.12), transparent 28%),
                 radial-gradient(circle at bottom right, rgba(212, 160, 23, 0.12), transparent 26%),
                 linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0)),
-                var(--page-bg);
+                #faf7f2;
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 1.5rem;
             position: relative;
             overflow: hidden;
+        }
+
+        .custom-checkbox-wrap {
+            position: relative;
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        .form-checkbox {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            z-index: 2;
+            margin: 0;
+        }
+
+        .custom-checkbox-target {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #fff;
+            border: 1.5px solid rgba(15, 45, 28, 0.22);
+            border-radius: 4px;
+            transition: all 0.15s ease;
+            z-index: 1;
+        }
+
+        .form-checkbox:checked + .custom-checkbox-target {
+            background: var(--ssg-600);
+            border-color: var(--ssg-600);
+        }
+
+        .form-checkbox:checked + .custom-checkbox-target::after {
+            content: "";
+            position: absolute;
+            left: 6px; top: 2px;
+            width: 5px; height: 10px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+
+        .field-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+            cursor: pointer;
         }
 
         .auth-page::before,
@@ -544,6 +594,30 @@
         </div>
     </main>
     @stack('page-scripts')
-    @livewireScripts
+    <script>
+        // Keep guest/auth screens from getting stuck on stale cached kiosk pages.
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then((registrations) => {
+                const isKioskOrAuthRoute = ['/kiosk/login', '/login', '/forgot-password'].some((path) =>
+                    window.location.pathname.startsWith(path)
+                );
+
+                registrations.forEach((registration) => {
+                    registration.update();
+                    if (isKioskOrAuthRoute) {
+                        registration.unregister().catch(() => {});
+                    }
+                });
+            }).catch(() => {});
+        }
+
+        if ('caches' in window) {
+            caches.keys().then((keys) => {
+                keys
+                    .filter((key) => key.startsWith('ssg-portal-v'))
+                    .forEach((key) => caches.delete(key));
+            }).catch(() => {});
+        }
+    </script>
 </body>
 </html>

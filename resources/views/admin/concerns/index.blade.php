@@ -23,6 +23,12 @@
         </section>
 
         <x-card title="All Concerns" subtitle="Latest concern records submitted through the student portal." padding="flush">
+            <div style="padding: 1rem; border-bottom: 1px solid rgba(15, 45, 28, 0.1); background: var(--ssg-50);">
+                <div style="position: relative; max-width: 400px;">
+                    <i class="fas fa-search" style="position: absolute; left: 1.25rem; top: 50%; transform: translateY(-50%); color: #64748b;"></i>
+                    <input type="text" id="globalSearch" placeholder="Search concerns..." class="form-control" style="width: 100%; padding-left: 2.75rem; height: 44px; border-radius: 999px;">
+                </div>
+            </div>
             <table class="portal-responsive-table" aria-label="Concern management list">
                 <thead>
                     <tr>
@@ -69,3 +75,22 @@
         </x-card>
     </div>
 @endsection
+
+@push('page-js')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('globalSearch');
+    
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const term = this.value.toLowerCase();
+            document.querySelectorAll('tbody tr').forEach(row => {
+                if (row.querySelector('.portal-responsive-table__empty')) return;
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(term) ? '' : 'none';
+            });
+        });
+    }
+});
+</script>
+@endpush

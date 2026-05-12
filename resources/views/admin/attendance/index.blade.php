@@ -95,7 +95,11 @@
 
         <section class="scanner-layout">
             <x-card title="Session Windows" subtitle="Current attendance windows and event readiness.">
-                <div class="portal-session-list">
+                <div style="margin-bottom: 1rem; position: relative;">
+                    <i class="fas fa-search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 0.85rem;"></i>
+                    <input type="text" id="sessionSearch" placeholder="Search sessions..." class="form-control" style="width: 100%; padding-left: 2.2rem; height: 36px; border-radius: 6px; font-size: 0.85rem;">
+                </div>
+                <div class="portal-session-list" id="sessionListContainer">
                     @forelse ($sessions as $session)
                         <article class="portal-session-list__item">
                             <h3 class="portal-session-list__title">{{ $session['event'] }}</h3>
@@ -112,7 +116,13 @@
             </x-card>
 
             <x-card title="Recent Scans" subtitle="Latest successful attendance validations." padding="flush">
-                <table class="portal-responsive-table" aria-label="Recent attendance scans">
+                <div style="padding: 1rem; border-bottom: 1px solid rgba(15, 45, 28, 0.1); background: var(--ssg-50);">
+                    <div style="position: relative; max-width: 320px;">
+                        <i class="fas fa-search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 0.85rem;"></i>
+                        <input type="text" id="scanSearch" placeholder="Search recent scans..." class="form-control" style="width: 100%; padding-left: 2.2rem; height: 36px; border-radius: 6px; font-size: 0.85rem;">
+                    </div>
+                </div>
+                <table class="portal-responsive-table" aria-label="Recent attendance scans" id="scanTable">
                     <thead>
                         <tr>
                             <th>Student</th>
@@ -294,6 +304,30 @@
         });
 
         setButtons(false);
+
+        // Search logic
+        const sessionSearch = document.getElementById('sessionSearch');
+        if (sessionSearch) {
+            sessionSearch.addEventListener('input', function() {
+                const term = this.value.toLowerCase();
+                document.querySelectorAll('#sessionListContainer .portal-session-list__item').forEach(item => {
+                    const text = item.textContent.toLowerCase();
+                    item.style.display = text.includes(term) ? '' : 'none';
+                });
+            });
+        }
+
+        const scanSearch = document.getElementById('scanSearch');
+        if (scanSearch) {
+            scanSearch.addEventListener('input', function() {
+                const term = this.value.toLowerCase();
+                document.querySelectorAll('#scanTable tbody tr').forEach(row => {
+                    if (row.querySelector('.portal-responsive-table__empty')) return;
+                    const text = row.textContent.toLowerCase();
+                    row.style.display = text.includes(term) ? '' : 'none';
+                });
+            });
+        }
     });
 </script>
 @endpush

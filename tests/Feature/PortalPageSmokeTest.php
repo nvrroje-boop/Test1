@@ -124,6 +124,7 @@ class PortalPageSmokeTest extends TestCase
                 'section_id' => $section->id,
                 'name' => 'Officer Account',
                 'email' => 'officer.account@example.com',
+                'course' => 'BSIT',
                 'password' => 'SecurePass123!',
                 'student_number' => '',
             ])

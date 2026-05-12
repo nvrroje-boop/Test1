@@ -57,5 +57,19 @@
                 @endif
             </x-card>
         </section>
+
+        <x-card title="Concern Timeline" subtitle="Track submission and reply progression chronologically.">
+            <div class="portal-form-stack">
+                @foreach ($timeline as $entry)
+                    <div class="portal-note-box {{ $entry['tone'] === 'success' ? 'portal-note-box--success' : 'portal-note-box--accent' }}">
+                        <h2 class="portal-note-box__title">{{ $entry['title'] }}</h2>
+                        <p class="portal-note-box__text">{{ $entry['message'] }}</p>
+                        <p class="portal-helper" style="margin-top: 0.55rem;">
+                            {{ $entry['author'] }} &bull; {{ $entry['time'] }}
+                        </p>
+                    </div>
+                @endforeach
+            </div>
+        </x-card>
     </div>
 @endsection

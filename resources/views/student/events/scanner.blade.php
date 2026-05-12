@@ -1,80 +1,122 @@
 @extends('layouts.app')
 
-@section('title', 'QR Scanner')
-@section('page_title', 'QR Code Scanner')
-@section('page_subtitle', 'Scan event QR codes to mark attendance.')
+@section('title', 'Scan Event QR')
+@section('page_title', 'Scan Event QR')
+@section('page_subtitle', 'Use your camera to scan event QR codes for mobile-friendly self check-in.')
+
+@push('page-css')
+<style>
+    .scanner-wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 1rem; }
+    .scanner-video { width: 100%; border-radius: 16px; background: #111; min-height: 260px; object-fit: cover; }
+    .scanner-toolbar { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    .scanner-status { padding: 0.8rem; border-radius: 12px; background: #f3f6f4; }
+</style>
+@endpush
 
 @section('content')
-    <div class="card">
-        <div id="reader" style="width: min(100%, 420px); margin: 0 auto;"></div>
-        <div id="result" style="margin-top: var(--sp-lg);"></div>
-        <button id="start-scan" class="button">Start Scanning</button>
+    <div class="scanner-wrap">
+        <x-card title="Camera Scanner" subtitle="Point your camera at the event QR code.">
+            <video id="qrVideo" class="scanner-video" playsinline muted></video>
+            <div class="scanner-toolbar" style="margin-top:0.8rem;">
+                <x-button type="button" id="startScanBtn">Start Camera</x-button>
+                <x-button type="button" id="stopScanBtn" variant="secondary">Stop Camera</x-button>
+                <x-button :href="route('student.events.index')" variant="ghost">Back to Events</x-button>
+            </div>
+            <p class="scanner-status" id="scanStatus">Scanner idle.</p>
+        </x-card>
+
+        <x-card title="Manual Fallback" subtitle="Paste the event self-check link if camera scan is not supported.">
+            <form id="manualScanForm" class="portal-form-stack">
+                <label for="scanUrl">Event Self Check-In URL</label>
+                <input id="scanUrl" type="url" class="form-input" placeholder="https://.../student/events/{id}/self-scan?token=...">
+                <x-button type="submit">Open Check-In Link</x-button>
+            </form>
+        </x-card>
     </div>
 @endsection
 
 @push('page-js')
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    let scanner = null;
-    const resultDiv = document.getElementById('result');
-    const startButton = document.getElementById('start-scan');
-    const readerId = 'reader';
-    let scanning = false;
+(() => {
+    const video = document.getElementById('qrVideo');
+    const status = document.getElementById('scanStatus');
+    const startBtn = document.getElementById('startScanBtn');
+    const stopBtn = document.getElementById('stopScanBtn');
+    const manualForm = document.getElementById('manualScanForm');
+    const manualUrlInput = document.getElementById('scanUrl');
+    let stream = null;
+    let timer = null;
 
-    const stopScanner = async () => {
-        if (!scanner || !scanning) {
-            return;
+    const isSelfScanUrl = (raw) => {
+        try {
+            const url = new URL(raw, window.location.origin);
+            return /\/student\/events\/\d+\/self-scan/.test(url.pathname);
+        } catch (_) {
+            return false;
         }
-
-        await scanner.stop();
-        await scanner.clear();
-        scanning = false;
-        startButton.textContent = 'Start Scanning';
     };
 
-    startButton.addEventListener('click', async function() {
-        if (scanning) {
-            await stopScanner();
-            scanner = null;
-            resultDiv.innerHTML = '';
+    const openIfValid = (raw) => {
+        if (!isSelfScanUrl(raw)) {
+            status.textContent = 'Scanned code is not a valid student self-check URL.';
+            return;
+        }
+        window.location.href = raw;
+    };
+
+    const stop = () => {
+        if (timer) {
+            clearInterval(timer);
+            timer = null;
+        }
+        if (stream) {
+            stream.getTracks().forEach((t) => t.stop());
+            stream = null;
+        }
+        video.srcObject = null;
+        status.textContent = 'Scanner stopped.';
+    };
+
+    const start = async () => {
+        if (!('BarcodeDetector' in window)) {
+            status.textContent = 'BarcodeDetector is not supported on this browser. Use manual fallback.';
             return;
         }
 
-        scanner = new Html5Qrcode(readerId);
-
         try {
-            await scanner.start(
-                { facingMode: 'environment' },
-                { fps: 10, qrbox: 220 },
-                async function(decodedText) {
-                    resultDiv.innerHTML = '<p>Scanned token: <code>' + decodedText + '</code></p>';
-                    await stopScanner();
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+                audio: false,
+            });
+            video.srcObject = stream;
+            await video.play();
+            status.textContent = 'Camera running. Point at QR code.';
 
-                    fetch('/student/qr-scan/' + encodeURIComponent(decodedText), {
-                        method: 'GET',
-                        headers: {
-                            'Accept': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    })
-                    .then(response => response.json())
-                    .then(data => {
-                        resultDiv.innerHTML += '<p style="color:' + (data.success ? 'green' : 'red') + ';">' + data.message + '</p>';
-                    })
-                    .catch(() => {
-                        resultDiv.innerHTML += '<p style="color: red;">Error processing scan.</p>';
-                    });
-                }
-            );
-
-            scanning = true;
-            startButton.textContent = 'Stop Scanning';
-        } catch (error) {
-            startButton.textContent = 'Start Scanning';
-            resultDiv.innerHTML = '<p style="color: red;">Camera access is unavailable on this device or browser.</p>';
+            const detector = new BarcodeDetector({ formats: ['qr_code'] });
+            timer = setInterval(async () => {
+                if (!video.videoWidth || !video.videoHeight) return;
+                try {
+                    const barcodes = await detector.detect(video);
+                    if (barcodes.length) {
+                        const value = barcodes[0].rawValue || '';
+                        status.textContent = 'QR detected. Opening...';
+                        stop();
+                        openIfValid(value);
+                    }
+                } catch (_) {}
+            }, 500);
+        } catch (_) {
+            status.textContent = 'Unable to open camera. Check browser permission.';
         }
+    };
+
+    startBtn?.addEventListener('click', start);
+    stopBtn?.addEventListener('click', stop);
+    manualForm?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        openIfValid(manualUrlInput.value);
     });
-});
+})();
 </script>
 @endpush
+

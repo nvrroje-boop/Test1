@@ -53,7 +53,12 @@
 
                     <div class="field">
                         <label for="course">Course</label>
-                        <input id="course" name="course" type="text" value="{{ old('course', $student['course']) }}" placeholder="Optional course or program">
+                        <select id="course" name="course" required>
+                            <option value="">Select course</option>
+                            <option value="BEED" @selected(old('course', $student['course']) === 'BEED')>BEED — Bachelor of Elementary Education</option>
+                            <option value="BSIT" @selected(old('course', $student['course']) === 'BSIT')>BSIT — Bachelor of Science in Information Technology</option>
+                            <option value="BSAB" @selected(old('course', $student['course']) === 'BSAB')>BSAB — Bachelor of Science in Agribusiness</option>
+                        </select>
                         @error('course')<span class="error">{{ $message }}</span>@enderror
                     </div>
                 </div>
@@ -139,13 +144,19 @@
             return option;
         };
 
-        const randomString = (length) => {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*';
-            let result = '';
-            for (let index = 0; index < length; index += 1) {
-                result += chars.charAt(Math.floor(Math.random() * chars.length));
+        const generateTemporaryPassword = () => {
+            const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            const lowerLetters = 'abcdefghijklmnopqrstuvwxyz';
+            const upper = letters.charAt(Math.floor(Math.random() * letters.length));
+            const lower = lowerLetters.charAt(Math.floor(Math.random() * lowerLetters.length));
+            const digits = Math.floor(Math.random() * 1000000).toString().padStart(6, '0');
+            
+            const chars = (upper + lower + digits).split('');
+            for (let i = chars.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [chars[i], chars[j]] = [chars[j], chars[i]];
             }
-            return result;
+            return chars.join('');
         };
 
         const getValidSections = () => {
@@ -205,7 +216,7 @@
         };
 
         generateButton.addEventListener('click', () => {
-            passwordInput.value = randomString(12);
+            passwordInput.value = generateTemporaryPassword();
         });
 
         yearSelect.addEventListener('change', () => renderSectionOptions());

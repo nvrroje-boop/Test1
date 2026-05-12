@@ -1,22 +1,21 @@
-@extends('layouts.admin')
+@extends('layouts.app')
 
 @section('title', 'Event Attendance - ' . $event->event_title)
+@section('page_title', 'Event Attendance Detail')
+@section('page_subtitle', 'Review attendance records and export reports for this event.')
 
 @section('content')
 <div class="container mx-auto px-4 py-8">
-    <!-- Header -->
     <div class="mb-8">
-        <a href="{{ route('admin.attendance.index') }}" class="text-blue-600 hover:text-blue-800 mb-4 inline-block">
-            ← Back to Analytics
+        <a href="{{ route('admin.attendance.analytics') }}" class="text-blue-600 hover:text-blue-800 mb-4 inline-block">
+            <- Back to Analytics
         </a>
         <h1 class="text-3xl font-bold">{{ $event->event_title }}</h1>
         <p class="text-gray-600 mt-2">
-            📅 {{ $event->event_date?->format('F j, Y') ?? 'TBA' }} at
-            {{ substr((string) $event->event_time, 0, 5) }}
+            {{ $event->event_date?->format('F j, Y') ?? 'TBA' }} at {{ substr((string) $event->event_time, 0, 5) }}
         </p>
     </div>
 
-    <!-- Key Metrics -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
         <div class="bg-white rounded-lg shadow p-6">
             <p class="text-gray-600 text-sm mb-1">Total Students</p>
@@ -39,33 +38,28 @@
         </div>
     </div>
 
-    <!-- Data Visualization -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        <!-- Attendance Overview -->
         <div class="bg-white rounded-lg shadow p-6">
-            <h2 class="text-xl font-semibold mb-4">📊 Attendance Overview</h2>
+            <h2 class="text-xl font-semibold mb-4">Attendance Overview</h2>
             <canvas id="attendanceOverviewChart" height="100"></canvas>
         </div>
 
-        <!-- Department Breakdown -->
         <div class="bg-white rounded-lg shadow p-6">
-            <h2 class="text-xl font-semibold mb-4">🏢 Department Breakdown</h2>
+            <h2 class="text-xl font-semibold mb-4">Department Breakdown</h2>
             <canvas id="departmentBreakdownChart" height="100"></canvas>
         </div>
 
-        <!-- Hourly Distribution (if available) -->
         @if (count($hourlyDistribution) > 0)
             <div class="bg-white rounded-lg shadow p-6 lg:col-span-2">
-                <h2 class="text-xl font-semibold mb-4">⏰ Hourly Distribution</h2>
+                <h2 class="text-xl font-semibold mb-4">Hourly Distribution</h2>
                 <canvas id="hourlyDistributionChart" height="80"></canvas>
             </div>
         @endif
     </div>
 
-    <!-- Attendees List -->
     <div class="bg-white rounded-lg shadow overflow-hidden">
         <div class="px-6 py-4 border-b border-gray-200">
-            <h2 class="text-xl font-semibold">👥 Students Who Attended</h2>
+            <h2 class="text-xl font-semibold">Students Who Attended</h2>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full">
@@ -81,18 +75,18 @@
                 <tbody>
                     @forelse ($attendances as $attendance)
                         <tr class="border-b hover:bg-gray-50 transition">
-                            <td class="px-6 py-4 text-sm font-medium">{{ $attendance->student->name }}</td>
-                            <td class="px-6 py-4 text-sm">{{ $attendance->student->student_number }}</td>
-                            <td class="px-6 py-4 text-sm">{{ $attendance->student->department?->department_name ?? 'N/A' }}</td>
-                            <td class="px-6 py-4 text-sm">{{ $attendance->student->email }}</td>
+                            <td class="px-6 py-4 text-sm font-medium">{{ $attendance->student?->name ?? 'Unknown student' }}</td>
+                            <td class="px-6 py-4 text-sm">{{ $attendance->student?->student_number ?? 'N/A' }}</td>
+                            <td class="px-6 py-4 text-sm">{{ $attendance->student?->department?->department_name ?? 'N/A' }}</td>
+                            <td class="px-6 py-4 text-sm">{{ $attendance->student?->email ?? 'N/A' }}</td>
                             <td class="px-6 py-4 text-sm">
-                                {{ $attendance->scanned_at?->format('M d, Y H:i A') ?? 'N/A' }}
+                                {{ ($attendance->last_scanned_at ?? $attendance->time_in ?? $attendance->scanned_at)?->format('M d, Y h:i A') ?? 'N/A' }}
                             </td>
                         </tr>
                     @empty
                         <tr>
                             <td colspan="5" class="px-6 py-4 text-center text-gray-600">
-                                No attendances recorded for this event
+                                No attendances recorded for this event.
                             </td>
                         </tr>
                     @endforelse
@@ -101,26 +95,24 @@
         </div>
     </div>
 
-    <!-- Export Actions -->
     <div class="mt-8 flex gap-4">
         <a
             href="{{ route('admin.attendance.export-event', $event->id) }}"
             class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
         >
-            📥 Export as CSV
+            Export as CSV
         </a>
         <a
             href="{{ route('admin.attendance.print-event', $event->id) }}"
             class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
         >
-            🖨️ Print Report
+            Print Report
         </a>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    // Attendance Overview Chart (Pie)
     const overviewCtx = document.getElementById('attendanceOverviewChart')?.getContext('2d');
     if (overviewCtx) {
         const present = {{ $attendanceCount }};
@@ -141,15 +133,12 @@
                 responsive: true,
                 maintainAspectRatio: true,
                 plugins: {
-                    legend: {
-                        position: 'bottom',
-                    }
+                    legend: { position: 'bottom' }
                 }
             }
         });
     }
 
-    // Department Breakdown Chart (Bar)
     const deptCtx = document.getElementById('departmentBreakdownChart')?.getContext('2d');
     if (deptCtx) {
         const deptData = @json($departmentBreakdown);
@@ -171,15 +160,12 @@
                 responsive: true,
                 maintainAspectRatio: true,
                 scales: {
-                    x: {
-                        beginAtZero: true,
-                    }
+                    x: { beginAtZero: true }
                 }
             }
         });
     }
 
-    // Hourly Distribution Chart (Line)
     const hourlyCtx = document.getElementById('hourlyDistributionChart')?.getContext('2d');
     if (hourlyCtx) {
         const hourlyData = @json($hourlyDistribution);
@@ -203,9 +189,7 @@
                 responsive: true,
                 maintainAspectRatio: true,
                 scales: {
-                    y: {
-                        beginAtZero: true,
-                    }
+                    y: { beginAtZero: true }
                 }
             }
         });

@@ -207,7 +207,17 @@ class QrCodeService
         }
 
         $user->forceFill([
-            'qr_token' => (string) Str::uuid(),
+            'qr_token' => hash('sha256', Str::uuid() . microtime() . config('app.key')),
+        ])->save();
+
+        return $user->fresh();
+    }
+
+    public function regenerateStudentToken(User $user): User
+    {
+        $user->forceFill([
+            'qr_token' => hash('sha256', Str::uuid() . microtime() . config('app.key')),
+            'qr_token_regenerated_at' => now(),
         ])->save();
 
         return $user->fresh();
@@ -217,7 +227,10 @@ class QrCodeService
     {
         $securedUser = $this->ensureStudentIdentityToken($user);
 
-        return 'student='.$securedUser->qr_token;
+        return json_encode([
+            'token' => $securedUser->qr_token,
+            'v' => 1 // Versioning for future updates
+        ]);
     }
 
     public function getStudentIdentityQrImage(User $user): string

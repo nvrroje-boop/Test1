@@ -43,11 +43,36 @@
                 </a>
             </li>
 
+            <li class="portal-sidebar__nav-item">
+                <a href="{{ route($managementRoutePrefix.'.reports.index') }}" class="portal-sidebar__link {{ request()->routeIs($managementRoutePrefix.'.reports.*') ? 'active portal-sidebar__link--active' : '' }}">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9.2h3V19H5V9.2Zm5.5-4.2h3V19h-3V5Zm5.5 7h3V19h-3v-7Z" fill="currentColor"/></svg>
+                    <span>Reports</span>
+                </a>
+            </li>
+
             @if ($portal === 'admin')
                 <li class="portal-sidebar__nav-item">
-                    <a href="{{ route('admin.reports.index') }}" class="portal-sidebar__link {{ request()->routeIs('admin.reports.*') ? 'active portal-sidebar__link--active' : '' }}">
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9.2h3V19H5V9.2Zm5.5-4.2h3V19h-3V5Zm5.5 7h3V19h-3v-7Z" fill="currentColor"/></svg>
-                        <span>Reports</span>
+                    <a href="{{ route('admin.academic-timeline.index') }}" class="portal-sidebar__link {{ request()->routeIs('admin.academic-timeline.*') ? 'active portal-sidebar__link--active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 2h2v2h6V2h2v2h3a2 2 0 0 1 2 2v12a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a2 2 0 0 1 2-2h3V2Zm13 8H4v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8Z" fill="currentColor"/></svg>
+                        <span>Timeline</span>
+                    </a>
+                </li>
+            @endif
+
+            @if ($portal === 'admin')
+                <li class="portal-sidebar__nav-item">
+                    <a href="{{ route('admin.password-reset-requests.index') }}" class="portal-sidebar__link {{ request()->routeIs('admin.password-reset-requests.*') ? 'active portal-sidebar__link--active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Zm3 4a1.5 1.5 0 0 1 1 2.62V18h-2v-1.38A1.5 1.5 0 0 1 12 14Z" fill="currentColor"/></svg>
+                        <span>Password Requests</span>
+                    </a>
+                </li>
+            @endif
+
+            @if ($portal === 'admin')
+                <li class="portal-sidebar__nav-item">
+                    <a href="{{ route('admin.security.role-permissions.index') }}" class="portal-sidebar__link {{ request()->routeIs('admin.security.role-permissions.*') ? 'active portal-sidebar__link--active' : '' }}">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2 3 6v6c0 5 3.84 9.74 9 11 5.16-1.26 9-6 9-11V6l-9-4Zm0 2.18 6.9 3.07v4.75c0 3.89-2.8 7.95-6.9 9.1-4.1-1.15-6.9-5.21-6.9-9.1V7.25L12 4.18Zm0 2.82a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm-4.5 11c1.06-1.78 2.76-2.67 4.5-2.67 1.74 0 3.44.89 4.5 2.67H7.5Z" fill="currentColor"/></svg>
+                        <span>Role Permissions</span>
                     </a>
                 </li>
             @endif
@@ -68,6 +93,13 @@
                 <a href="{{ route('student.events.index') }}" class="portal-sidebar__link {{ request()->routeIs('student.events.*') ? 'active portal-sidebar__link--active' : '' }}">
                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 2h2v2h6V2h2v2h3a2 2 0 0 1 2 2v12a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a2 2 0 0 1 2-2h3V2Zm13 8H4v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8Z" fill="currentColor"/></svg>
                     <span>Events</span>
+                </a>
+            </li>
+
+            <li class="portal-sidebar__nav-item">
+                <a href="{{ route('student.attendance.index') }}" class="portal-sidebar__link {{ request()->routeIs('student.attendance.*') ? 'active portal-sidebar__link--active' : '' }}">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 16.17-3.88-3.88L3.7 13.7 9 19l12-12-1.41-1.41L9 16.17Z" fill="currentColor"/></svg>
+                    <span>Attendance</span>
                 </a>
             </li>
             <li class="portal-sidebar__nav-item">

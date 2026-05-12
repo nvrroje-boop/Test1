@@ -6,28 +6,59 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventAttendance;
 use App\Models\User;
+use App\Services\AcademicTimelineService;
 use App\Services\QrCodeService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class EventController extends Controller
 {
-    public function index(): View
+    public function index(Request $request, AcademicTimelineService $timelineService): View
     {
         /** @var User $student */
         $student = Auth::user();
+        $activeSemester = $timelineService->getActiveSemester();
+        $search = trim($request->string('q')->toString());
+        $required = $request->string('required')->toString();
+        $status = $request->string('status')->toString();
+        $sort = $request->string('sort')->toString() ?: 'upcoming';
+
         $attendedEventIds = EventAttendance::query()
             ->where('user_id', $student->id)
+            ->whereIn('status', ['present', 'late'])
             ->pluck('event_id')
             ->all();
 
-        $events = Event::query()
+        $query = Event::query()
             ->visibleToUser($student)
-            ->orderBy('event_date')
-            ->orderBy('event_time')
-            ->get()
-            ->map(function (Event $event) use ($attendedEventIds): array {
+            ->when($activeSemester !== null, fn (Builder $builder) => $builder->where('semester_id', $activeSemester->id))
+            ->when($search !== '', function (Builder $builder) use ($search): void {
+                $builder->where(function (Builder $searchQuery) use ($search): void {
+                    $searchQuery
+                        ->where('event_title', 'like', '%'.$search.'%')
+                        ->orWhere('event_description', 'like', '%'.$search.'%')
+                        ->orWhere('location', 'like', '%'.$search.'%');
+                });
+            })
+            ->when($required !== '' && in_array($required, ['yes', 'no'], true), fn (Builder $builder) => $builder->where('attendance_required', $required === 'yes'))
+            ->when($status === 'upcoming', fn (Builder $builder) => $builder->whereDate('event_date', '>=', today()))
+            ->when($status === 'completed', fn (Builder $builder) => $builder->whereDate('event_date', '<', today()));
+
+        if ($sort === 'oldest') {
+            $query->orderBy('event_date')->orderBy('event_time');
+        } elseif ($sort === 'latest') {
+            $query->orderByDesc('event_date')->orderByDesc('event_time');
+        } else {
+            $query->orderBy('event_date')->orderBy('event_time');
+        }
+
+        $events = $query
+            ->paginate(10)
+            ->withQueryString()
+            ->through(function (Event $event) use ($attendedEventIds): array {
                 return [
                     'id' => $event->id,
                     'event_title' => $event->event_title,
@@ -37,23 +68,32 @@ class EventController extends Controller
                     'attendance_required' => (bool) $event->attendance_required,
                     'has_attended' => in_array($event->id, $attendedEventIds, true),
                 ];
-            })
-            ->all();
+            });
 
         return view('student.events.index', [
             'events' => $events,
+            'activeSemester' => $activeSemester,
+            'filters' => [
+                'q' => $search,
+                'required' => $required,
+                'status' => $status,
+                'sort' => $sort,
+            ],
         ]);
     }
 
-    public function show(int $event, QrCodeService $qrCodeService): View
+    public function show(int $event, QrCodeService $qrCodeService, AcademicTimelineService $timelineService): View
     {
         /** @var User $student */
         $student = Auth::user();
         $student = $qrCodeService->ensureStudentIdentityToken($student);
+        $activeSemester = $timelineService->getActiveSemester();
 
-        $record = Event::query()
-            ->visibleToUser($student)
-            ->findOrFail($event);
+        $record = Event::query()->visibleToUser($student);
+        if ($activeSemester !== null) {
+            $record->where('semester_id', $activeSemester->id);
+        }
+        $record = $record->findOrFail($event);
 
         $attendanceRecord = EventAttendance::query()
             ->where('event_id', $record->id)
@@ -64,7 +104,8 @@ class EventController extends Controller
             'event' => $record,
             'has_attended' => $attendanceRecord !== null && $attendanceRecord->time_out !== null,
             'attendanceRecord' => $attendanceRecord,
-            'studentQrImage' => $qrCodeService->getStudentIdentityQrImage($student),
+            'studentQrImage' => $qrCodeService->getQrImageForStudent($record, $student),
+            'attendanceTokenExpiresAt' => $record->attendance_token_expires_at,
         ]);
     }
 

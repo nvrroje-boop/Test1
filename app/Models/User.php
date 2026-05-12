@@ -31,6 +31,9 @@ class User extends Authenticatable
         'course',
         'password',
         'qr_token',
+        'profile_photo_path',
+        'qr_token_regenerated_at',
+        'status',
         'must_change_password',
     ];
 
@@ -44,6 +47,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'deleted_at' => 'datetime',
+            'qr_token_regenerated_at' => 'datetime',
             'password' => 'hashed',
             'must_change_password' => 'boolean',
         ];
@@ -99,6 +103,11 @@ class User extends Authenticatable
         return $this->hasMany(SystemNotification::class);
     }
 
+    public function penaltyCompliances(): HasMany
+    {
+        return $this->hasMany(PenaltyCompliance::class);
+    }
+
     public function notificationRoleKey(): ?string
     {
         if ($this->isAdmin()) {
@@ -131,6 +140,26 @@ class User extends Authenticatable
             ->contains($normalizedRoleName);
     }
 
+    public function hasPermission(string $permissionName): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $this->loadMissing('role.permissions');
+
+        $permission = strtolower(trim($permissionName));
+        if ($permission === '') {
+            return false;
+        }
+
+        return $this->role?->permissions
+            ?->pluck('permission_name')
+            ->filter()
+            ->map(fn (string $name): string => strtolower(trim($name)))
+            ->contains($permission) ?? false;
+    }
+
     public function isAdminPortalUser(): bool
     {
         return $this->hasRole(self::ROLE_ADMIN);
@@ -154,6 +183,21 @@ class User extends Authenticatable
     public function isStudentPortalUser(): bool
     {
         return $this->hasRole(self::ROLE_STUDENT);
+    }
+
+    public function getProfilePhotoUrlAttribute(): string
+    {
+        if ($this->profile_photo_path) {
+            return asset('storage/' . $this->profile_photo_path);
+        }
+
+        return 'https://ui-avatars.com/api/?name=' . urlencode($this->name) . '&color=7F9CF5&background=EBF4FF';
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        // Using the default notification but ensuring it's queued if it's not already
+        $this->notify(new \Illuminate\Auth\Notifications\ResetPassword($token));
     }
 
     private function normalizeRoleName(string $roleName): string

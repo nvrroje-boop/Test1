@@ -198,4 +198,181 @@ document.addEventListener('DOMContentLoaded', () => {
     syncDesktopState();
     loadNotifications();
     window.setInterval(loadNotifications, 5000);
+
+    // PWA Service Worker Registration with proper error handling
+    let serviceWorkerReady = false;
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js')
+            .then((registration) => {
+                serviceWorkerReady = true;
+                console.log('✓ Service Worker registered successfully');
+                // After SW is ready, trigger install check
+                window.dispatchEvent(new CustomEvent('ssg:service-worker-ready'));
+            })
+            .catch((error) => {
+                console.warn('✗ Service Worker registration failed:', error);
+            });
+    }
+
+    // Use the global deferredInstallPrompt and installPromptAvailable set in the head
+    // This ensures we capture the beforeinstallprompt event early
+    window.ssgPwaInstall = async () => {
+        if (window.deferredInstallPrompt) {
+            try {
+                console.log('Showing install prompt...');
+                window.deferredInstallPrompt.prompt();
+                const choice = await window.deferredInstallPrompt.userChoice;
+
+                if (choice.outcome === 'accepted') {
+                    console.log('✓ User accepted PWA installation');
+                    window.deferredInstallPrompt = null;
+                    window.installPromptAvailable = false;
+                    return true;
+                } else {
+                    console.log('✗ User dismissed PWA installation');
+                    window.deferredInstallPrompt = null;
+                    return false;
+                }
+            } catch (error) {
+                console.error('Error showing install prompt:', error);
+                return false;
+            }
+        }
+        return false;
+    };
+
+    // Check PWA criteria
+    window.checkPwaCriteria = async () => {
+        const checks = {
+            https: window.location.protocol === 'https:' || window.location.hostname === 'localhost',
+            manifest: document.querySelector('link[rel="manifest"]') !== null,
+            serviceWorker: serviceWorkerReady,
+            installPrompt: window.installPromptAvailable,
+        };
+        console.log('PWA Criteria Check:', checks);
+        return checks;
+    };
+
+    // Validate manifest
+    window.validateManifest = async () => {
+        try {
+            const manifestLink = document.querySelector('link[rel="manifest"]');
+            if (!manifestLink) {
+                console.warn('✗ Manifest link not found in HTML');
+                return { valid: false, error: 'Manifest link missing' };
+            }
+
+            const manifestUrl = manifestLink.getAttribute('href');
+            const response = await fetch(manifestUrl);
+            if (!response.ok) {
+                console.warn(`✗ Manifest fetch failed: ${response.status}`);
+                return { valid: false, error: `HTTP ${response.status}` };
+            }
+
+            const manifest = await response.json();
+            console.log('✓ Manifest loaded:', manifest);
+
+            // Validate required fields
+            const required = ['name', 'short_name', 'start_url', 'display', 'icons'];
+            const missing = required.filter(field => !manifest[field]);
+            if (missing.length > 0) {
+                console.warn('Manifest missing fields:', missing);
+                return { valid: false, error: `Missing fields: ${missing.join(', ')}` };
+            }
+
+            return { valid: true, manifest };
+        } catch (error) {
+            console.error('Manifest validation error:', error);
+            return { valid: false, error: error.message };
+        }
+    };
+
+    window.ssgPwaInstall = async () => {
+        if (deferredInstallPrompt) {
+            try {
+                deferredInstallPrompt.prompt();
+                const choice = await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                installPromptAvailable = false;
+                return choice.outcome === 'accepted';
+            } catch (error) {
+                console.error('Error showing install prompt:', error);
+                return false;
+            }
+        }
+        return false;
+    };
+
+    const OFFLINE_QUEUE_KEY = 'ssg_offline_queue_v1';
+
+    const readQueue = () => {
+        try {
+            return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
+        } catch {
+            return [];
+        }
+    };
+
+    const writeQueue = (items) => {
+        localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(items));
+        window.dispatchEvent(new CustomEvent('ssg:offline-queue-updated', { detail: { count: items.length } }));
+    };
+
+    const enqueueOfflineAction = (action) => {
+        const queue = readQueue();
+        queue.push({
+            ...action,
+            id: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
+            queuedAt: new Date().toISOString(),
+        });
+        writeQueue(queue);
+    };
+
+    const flushOfflineQueue = async () => {
+        if (!navigator.onLine) {
+            return;
+        }
+
+        const queue = readQueue();
+        if (!queue.length) {
+            return;
+        }
+
+        const remaining = [];
+        for (const item of queue) {
+            try {
+                const response = await fetch(item.url, {
+                    method: item.method || 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(item.payload || {}),
+                });
+
+                if (!response.ok) {
+                    remaining.push(item);
+                }
+            } catch {
+                remaining.push(item);
+            }
+        }
+
+        writeQueue(remaining);
+    };
+
+    window.ssgOfflineQueue = {
+        enqueue: enqueueOfflineAction,
+        flush: flushOfflineQueue,
+        count: () => readQueue().length,
+    };
+
+    window.addEventListener('online', () => {
+        flushOfflineQueue();
+    });
+
+    flushOfflineQueue();
 });

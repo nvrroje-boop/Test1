@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 
 class StudentNumberService
 {
@@ -11,34 +10,30 @@ class StudentNumberService
     {
         $year ??= now()->year;
 
-        // Use transaction with locking to prevent race conditions
-        return DB::transaction(function () use ($year) {
-            $lastStudent = User::query()
-                ->whereYear('created_at', $year)
-                ->where('student_number', 'like', $year.'-%')
-                ->orderByDesc('student_number')
-                ->lockForUpdate() // Lock the rows to prevent concurrent generation
-                ->first();
+        $lastStudent = User::withTrashed()
+            ->where('student_number', 'like', $year.'-%-N')
+            ->orderByDesc('student_number')
+            ->lockForUpdate()
+            ->first();
 
-            $nextNumber = 3000;
+        $nextNumber = 1;
+        if ($lastStudent?->student_number) {
+            $parts = explode('-', (string) $lastStudent->student_number);
+            $nextNumber = ((int) ($parts[1] ?? 0)) + 1;
+        }
 
-            if ($lastStudent?->student_number !== null) {
-                $nextNumber = ((int) substr($lastStudent->student_number, 5, 5)) + 1;
-            }
-
-            // Generate the candidate number
+        while (true) {
             $candidateNumber = sprintf('%s-%05d-N', $year, $nextNumber);
 
-            // Ensure it doesn't already exist (failsafe check)
-            $maxAttempts = 10;
-            $attempt = 0;
-            while ($attempt < $maxAttempts && User::query()->where('student_number', $candidateNumber)->exists()) {
-                $nextNumber++;
-                $candidateNumber = sprintf('%s-%05d-N', $year, $nextNumber);
-                $attempt++;
+            if (! User::withTrashed()->where('student_number', $candidateNumber)->exists()) {
+                return $candidateNumber;
             }
 
-            return $candidateNumber;
-        });
+            $nextNumber++;
+
+            if ($nextNumber > 99999) {
+                throw new \RuntimeException('Unable to generate a unique student number.');
+            }
+        }
     }
 }

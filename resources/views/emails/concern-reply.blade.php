@@ -20,4 +20,11 @@
             Concern portal: <a href="{{ $concernsUrl }}" style="color: #3498db;">{{ $concernsUrl }}</a>
         </p>
     </div>
+
+    <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ecf0f1;">
+        <p style="font-size: 13px; color: #7f8c8d;">
+            <strong>Quick access:</strong><br>
+            <a href="{{ $loginUrl }}" style="color: #3498db;">Sign in to your portal</a> to view full details or reply to this concern.
+        </p>
+    </div>
 @endsection

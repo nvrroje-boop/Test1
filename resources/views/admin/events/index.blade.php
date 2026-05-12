@@ -18,6 +18,12 @@
 
     <div class="card">
         <div class="card-body" style="padding: 0;">
+            <div style="padding: 1rem; border-bottom: 1px solid rgba(15, 45, 28, 0.1); background: var(--ssg-50);">
+                <div style="position: relative; max-width: 400px;">
+                    <i class="fas fa-search" style="position: absolute; left: 1.25rem; top: 50%; transform: translateY(-50%); color: #64748b;"></i>
+                    <input type="text" id="globalSearch" placeholder="Search events..." class="form-control" style="width: 100%; padding-left: 2.75rem; height: 44px; border-radius: 999px;">
+                </div>
+            </div>
             <div style="overflow-x: auto;">
                 <table class="table">
                     <thead>
@@ -27,6 +33,7 @@
                             <th>Schedule</th>
                             <th>Visibility</th>
                             <th>Department</th>
+                            <th>Semester</th>
                             <th>Attendance</th>
                             <th>QR Issued</th>
                             <th></th>
@@ -42,6 +49,7 @@
                                 </td>
                                 <td><span class="badge badge-secondary">{{ $event->visibility }}</span></td>
                                 <td>{{ $event->department?->department_name ?? 'All departments' }}</td>
+                                <td>{{ $event->semester?->name ?? 'Unassigned' }}</td>
                                 <td>
                                     @if ($event->attendance_required)
                                         <span class="badge badge-warning">Required</span>
@@ -58,7 +66,7 @@
                                         <a href="{{ route($managementRoutePrefix.'.events.edit', $event->id) }}" class="btn btn-sm btn-ghost" title="Edit">
                                             <i class="fas fa-edit"></i>
                                         </a>
-                                        <form method="POST" action="{{ route($managementRoutePrefix.'.events.destroy', $event->id) }}" style="display: inline;" onsubmit="return confirm('Delete this event?');">
+                                        <form method="POST" action="{{ route($managementRoutePrefix.'.events.destroy', $event->id) }}" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this event? This action cannot be undone.');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-ghost" style="color: var(--danger);" title="Delete">
@@ -70,7 +78,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" style="text-align: center; padding: var(--sp-xl); color: var(--muted);">
+                                <td colspan="9" style="text-align: center; padding: var(--sp-xl); color: var(--muted);">
                                     <i class="fas fa-calendar-times" style="font-size: 2rem; opacity: 0.3; margin-bottom: var(--sp-md); display: block;"></i>
                                     No events scheduled
                                 </td>
@@ -82,3 +90,22 @@
         </div>
     </div>
 @endsection
+
+@push('page-js')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('globalSearch');
+    
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const term = this.value.toLowerCase();
+            document.querySelectorAll('tbody tr').forEach(row => {
+                if (row.querySelector('.fa-calendar-times')) return; // skip empty message
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(term) ? '' : 'none';
+            });
+        });
+    }
+});
+</script>
+@endpush

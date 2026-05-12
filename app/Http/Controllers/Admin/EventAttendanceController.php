@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\SystemNotification;
 use App\Models\User;
+use App\Services\AcademicTimelineService;
 use App\Services\EventAttendanceWorkflowService;
 use App\Services\SystemNotificationService;
 use Illuminate\Http\JsonResponse;
@@ -17,11 +18,16 @@ class EventAttendanceController extends Controller
     public function __construct(
         private readonly EventAttendanceWorkflowService $attendanceWorkflow,
         private readonly SystemNotificationService $notificationService,
+        private readonly AcademicTimelineService $timelineService,
     ) {
     }
 
     public function start(Request $request, Event $event): RedirectResponse
     {
+        if ($this->timelineService->isClearanceMode($event->semester)) {
+            return back()->with('error', 'Clearance mode is active. Attendance sessions cannot be opened right now.');
+        }
+
         $this->attendanceWorkflow->startSession($event, $request->user());
 
         return back()->with('success', 'Attendance session started.');

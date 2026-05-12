@@ -14,6 +14,7 @@ class DashboardController extends Controller
     public function index(AttendanceService $attendanceService): View
     {
         $attendanceSummary = $attendanceService->getSummary();
+        $clearanceSummary = $attendanceService->getSemesterClearanceSummary();
         $studentCount = User::query()
             ->whereHas('role', fn ($roleQuery) => $roleQuery->where('role_name', User::ROLE_STUDENT))
             ->count();
@@ -24,7 +25,13 @@ class DashboardController extends Controller
                 'active_events' => $attendanceSummary['active_events'],
                 'today_scans' => $attendanceSummary['today_scans'],
                 'attendance_rate' => $attendanceSummary['attendance_rate'],
+                'clearance_present' => $clearanceSummary['total_present_count'],
+                'clearance_absent' => $clearanceSummary['total_absence_count'],
+                'students_with_absences' => $clearanceSummary['students_with_absences'],
             ],
+            'clearanceSummary' => $clearanceSummary,
+            'activeSemesterLabel' => $clearanceSummary['label'] ?? 'Current Semester',
+            'clearanceMode' => (bool) ($clearanceSummary['clearance_mode'] ?? false),
             'recentAnnouncements' => Announcement::query()
                 ->orderByDesc('created_at')
                 ->limit(3)

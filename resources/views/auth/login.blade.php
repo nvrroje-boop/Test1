@@ -57,12 +57,24 @@
             </div>
         </div>
 
+        <div class="field-checkbox">
+            <div class="custom-checkbox-wrap">
+                <input type="checkbox" name="remember" id="remember" class="form-checkbox" {{ old('remember') ? 'checked' : '' }}>
+                <span class="custom-checkbox-target"></span>
+            </div>
+            <label for="remember" class="form-checkbox-label">Keep me signed in on this device</label>
+        </div>
+
         <button type="submit" class="btn-submit">Sign In</button>
     </form>
 
+    <div style="text-align: center; margin-top: 1rem;">
+        <a href="{{ route('forgot-password') }}" class="auth-forgot-link">Forgot your password? Request a reset &rarr;</a>
+    </div>
+
     <div class="auth-support-box">
         <strong>Access note</strong>
-        <span>Students can update profile details after login, but only an administrator can reset or change portal passwords.</span>
+        <span>Students cannot change their own password. Contact your admin or use the forgot password link above to request a reset.</span>
     </div>
 
     <a href="{{ route('welcome') }}" class="auth-back-link">&larr; Back to public homepage</a>

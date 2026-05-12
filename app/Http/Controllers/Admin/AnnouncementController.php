@@ -165,11 +165,11 @@ class AnnouncementController extends Controller
                 ->with('success', 'Announcement scheduled for '.$announcement->send_at?->format('M d, Y h:i A'));
         }
 
-        SendAnnouncementEmails::dispatch($announcement->id);
+        SendAnnouncementEmails::dispatchSync($announcement->id);
 
             return redirect()
                 ->route($this->portalRouteName('announcements.show'), $announcement->id)
-                ->with('success', "Announcement send has been queued for {$matchedStudents} student(s).");
+                ->with('success', "Announcement sent to {$matchedStudents} matched student(s).");
         } catch (\Throwable $exception) {
             return back()->with('error', 'Failed to send announcement: '.$exception->getMessage());
         }
@@ -195,9 +195,9 @@ class AnnouncementController extends Controller
                 'last_attempt_at' => now(),
             ]);
 
-        SendAnnouncementEmails::dispatch($announcement->id, true);
+        SendAnnouncementEmails::dispatchSync($announcement->id, true);
 
-        return back()->with('success', "Queued {$failedCount} failed notification(s) for resend.");
+        return back()->with('success', "Resent {$failedCount} failed notification(s).");
     }
 
     public function getTargetPreview(Request $request, StudentFilterService $filterService)

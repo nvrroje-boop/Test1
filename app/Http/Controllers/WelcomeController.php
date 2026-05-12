@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\Event;
 use App\Models\EventAttendance;
 use App\Models\User;
+use App\Support\PublicContentQuality;
 use Illuminate\Contracts\View\View;
 
 class WelcomeController extends Controller
@@ -16,14 +17,23 @@ class WelcomeController extends Controller
             ->published()
             ->where('visibility', 'public')
             ->orderByDesc('created_at')
-            ->get();
+            ->get()
+            ->filter(fn (Announcement $announcement): bool => PublicContentQuality::isMeaningful($announcement->title, 2)
+                && (
+                    PublicContentQuality::isMeaningful($announcement->description, 3)
+                    || PublicContentQuality::isMeaningful($announcement->message, 4)
+                ))
+            ->values();
 
         $events = Event::query()
             ->where('visibility', 'public')
             ->whereDate('event_date', '>=', today())
             ->orderBy('event_date')
             ->orderBy('event_time')
-            ->get();
+            ->get()
+            ->filter(fn (Event $event): bool => PublicContentQuality::isMeaningful($event->event_title, 2)
+                && PublicContentQuality::isMeaningful($event->event_description, 4))
+            ->values();
 
         $studentCount = User::query()
             ->whereHas('role', fn ($roleQuery) => $roleQuery->where('role_name', User::ROLE_STUDENT))

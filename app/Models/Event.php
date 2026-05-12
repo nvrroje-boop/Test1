@@ -28,6 +28,10 @@ class Event extends Model
         'attendance_time_in_ends_at',
         'attendance_time_out_starts_at',
         'attendance_time_out_ends_at',
+        'time_in_start',
+        'time_in_end',
+        'time_out_start',
+        'time_out_end',
         'attendance_late_after',
         'attendance_active',
         'attendance_started_at',
@@ -38,6 +42,7 @@ class Event extends Model
         'attendance_closing_notified_at',
         'attendance_closed_notified_at',
         'department_id',
+        'semester_id',
         'created_by_user_id',
     ];
 
@@ -47,6 +52,10 @@ class Event extends Model
             'event_date' => 'date',
             'attendance_required' => 'boolean',
             'attendance_token_expires_at' => 'datetime',
+            'time_in_start' => 'datetime',
+            'time_in_end' => 'datetime',
+            'time_out_start' => 'datetime',
+            'time_out_end' => 'datetime',
             'attendance_active' => 'boolean',
             'attendance_started_at' => 'datetime',
             'attendance_stopped_at' => 'datetime',
@@ -66,6 +75,11 @@ class Event extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
+    public function semester(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class);
     }
 
     public function attendanceStarter(): BelongsTo

@@ -17,25 +17,39 @@ class EventAttendanceWorkflowService
     public function __construct(
         private readonly QrCodeService $qrCodeService,
         private readonly SystemNotificationService $notificationService,
+        private readonly AcademicTimelineService $timelineService,
+        private readonly WorkflowEngineService $workflowEngineService,
     ) {
     }
 
     public function applyScheduleDefaults(array $validated): array
     {
+        $eventDate = $validated['event_date'] ?? now()->toDateString();
         $eventTime = substr((string) ($validated['event_time'] ?? '08:00'), 0, 5) ?: '08:00';
-        $base = Carbon::createFromFormat('H:i', $eventTime);
+        $base = Carbon::parse($eventDate . ' ' . $eventTime);
 
         return array_merge($validated, [
+            // Maintain old columns for compatibility
             'attendance_time_in_starts_at' => $this->normalizeTimeInput($validated['attendance_time_in_starts_at'] ?? $base->copy()->subMinutes(30)->format('H:i')),
             'attendance_time_in_ends_at' => $this->normalizeTimeInput($validated['attendance_time_in_ends_at'] ?? $base->copy()->addMinutes(10)->format('H:i')),
             'attendance_time_out_starts_at' => $this->normalizeTimeInput($validated['attendance_time_out_starts_at'] ?? $base->copy()->addMinutes(110)->format('H:i')),
             'attendance_time_out_ends_at' => $this->normalizeTimeInput($validated['attendance_time_out_ends_at'] ?? $base->copy()->addMinutes(150)->format('H:i')),
             'attendance_late_after' => $this->normalizeTimeInput($validated['attendance_late_after'] ?? $eventTime),
+            
+            // Populate new datetime columns
+            'time_in_start' => $validated['time_in_start'] ?? $base->copy()->subMinutes(30),
+            'time_in_end' => $validated['time_in_end'] ?? $base->copy()->addMinutes(10),
+            'time_out_start' => $validated['time_out_start'] ?? $base->copy()->addMinutes(110),
+            'time_out_end' => $validated['time_out_end'] ?? $base->copy()->addMinutes(150),
         ]);
     }
 
     public function startSession(Event $event, User $actor): Event
     {
+        if ($this->timelineService->isClearanceMode($event->semester)) {
+            abort(422, 'Clearance mode is active. Attendance sessions cannot be opened right now.');
+        }
+
         $refreshed = $this->qrCodeService->refreshEventAttendanceToken($event, $this->latestWindowEnd($event));
 
         $refreshed->forceFill([
@@ -55,6 +69,9 @@ class EventAttendanceWorkflowService
             'attendance',
             route('student.events.show', $refreshed->id),
         );
+
+        // Send Email Notifications
+        \App\Jobs\SendAttendanceOpenEmails::dispatch($refreshed->id);
 
         return $refreshed->fresh();
     }
@@ -177,6 +194,8 @@ class EventAttendanceWorkflowService
             $event,
         );
 
+        $this->workflowEngineService->onAttendanceRecorded($student, $event);
+
         return $attendance->fresh(['student']);
     }
 
@@ -222,10 +241,12 @@ class EventAttendanceWorkflowService
     public function currentPhase(Event $event, ?Carbon $now = null): array
     {
         $moment = $now ?? now();
-        $timeInStart = $this->eventMoment($event, (string) $event->attendance_time_in_starts_at);
-        $timeInEnd = $this->eventMoment($event, (string) $event->attendance_time_in_ends_at);
-        $timeOutStart = $this->eventMoment($event, (string) $event->attendance_time_out_starts_at);
-        $timeOutEnd = $this->eventMoment($event, (string) $event->attendance_time_out_ends_at);
+        
+        // Use new datetime columns if available, otherwise fallback to combining old time columns with event date
+        $timeInStart = $event->time_in_start ?? $this->eventMoment($event, (string) $event->attendance_time_in_starts_at);
+        $timeInEnd = $event->time_in_end ?? $this->eventMoment($event, (string) $event->attendance_time_in_ends_at);
+        $timeOutStart = $event->time_out_start ?? $this->eventMoment($event, (string) $event->attendance_time_out_starts_at);
+        $timeOutEnd = $event->time_out_end ?? $this->eventMoment($event, (string) $event->attendance_time_out_ends_at);
 
         if ($timeInStart === null || $timeInEnd === null || $timeOutStart === null || $timeOutEnd === null) {
             return ['phase' => 'closed', 'message' => 'Attendance schedule is incomplete.'];
@@ -248,14 +269,25 @@ class EventAttendanceWorkflowService
 
     public function formatWindow(Event $event, string $window): string
     {
-        $startColumn = $window === 'time_out' ? 'attendance_time_out_starts_at' : 'attendance_time_in_starts_at';
-        $endColumn = $window === 'time_out' ? 'attendance_time_out_ends_at' : 'attendance_time_in_ends_at';
+        if ($window === 'time_out') {
+            $start = $event->time_out_start ?? $this->eventMoment($event, (string) $event->attendance_time_out_starts_at);
+            $end = $event->time_out_end ?? $this->eventMoment($event, (string) $event->attendance_time_out_ends_at);
+        } else {
+            $start = $event->time_in_start ?? $this->eventMoment($event, (string) $event->attendance_time_in_starts_at);
+            $end = $event->time_in_end ?? $this->eventMoment($event, (string) $event->attendance_time_in_ends_at);
+        }
 
-        return substr((string) $event->{$startColumn}, 0, 5).' - '.substr((string) $event->{$endColumn}, 0, 5);
+        if (!$start || !$end) return 'Not Scheduled';
+
+        return $start->format('h:i A') . ' - ' . $end->format('h:i A');
     }
 
     private function record(Event $event, User $student, User $actor, string $method): array
     {
+        if ($this->timelineService->isClearanceMode($event->semester)) {
+            return $this->failure('Attendance is locked during clearance mode.', 422);
+        }
+
         if (! $event->attendance_active) {
             return $this->failure('Attendance is not active for this event.', 422);
         }
@@ -316,6 +348,7 @@ class EventAttendanceWorkflowService
             ]);
 
             $this->notifyStudentAttendance($student, $event);
+            $this->workflowEngineService->onAttendanceRecorded($student, $event);
 
             return $this->success(
                 sprintf('%s recorded for TIME-IN. Status: %s.', $student->name, strtoupper($status)),
@@ -341,6 +374,7 @@ class EventAttendanceWorkflowService
         ])->save();
 
         $this->notifyStudentAttendance($student, $event);
+        $this->workflowEngineService->onAttendanceRecorded($student, $event);
 
         return $this->success(
             sprintf('%s recorded for TIME-OUT.', $student->name),

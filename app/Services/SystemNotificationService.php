@@ -14,19 +14,38 @@ class SystemNotificationService
     {
         return SystemNotification::query()
             ->visibleToUser($user)
-            ->orderByDesc('created_at');
+            ->select('system_notifications.*')
+            ->leftJoin('notification_read_receipts', function ($join) use ($user) {
+                $join->on('system_notifications.id', '=', 'notification_read_receipts.notification_id')
+                    ->where('notification_read_receipts.user_id', '=', $user->id);
+            })
+            ->selectRaw('
+                CASE 
+                    WHEN system_notifications.user_id IS NOT NULL THEN (system_notifications.read_at IS NOT NULL)
+                    ELSE (notification_read_receipts.read_at IS NOT NULL)
+                END as is_read_computed
+            ')
+            ->orderByDesc('system_notifications.created_at');
     }
 
     public function unreadCountForUser(User $user): int
     {
-        return (clone $this->queryForUser($user))
-            ->whereNull('read_at')
+        return $this->queryForUser($user)
+            ->where(function ($query) {
+                $query->where(function ($q) {
+                    $q->whereNotNull('system_notifications.user_id')
+                        ->whereNull('system_notifications.read_at');
+                })->orWhere(function ($q) {
+                    $q->whereNull('system_notifications.user_id')
+                        ->whereNull('notification_read_receipts.read_at');
+                });
+            })
             ->count();
     }
 
     public function latestForUser(User $user, int $limit = 5): Collection
     {
-        return (clone $this->queryForUser($user))
+        return $this->queryForUser($user)
             ->limit($limit)
             ->get();
     }
@@ -38,13 +57,15 @@ class SystemNotificationService
         string $type = 'system',
         ?string $link = null,
         ?Event $event = null,
+        ?int $relatedId = null,
     ): SystemNotification {
         return SystemNotification::query()->create([
             'user_id' => $user->id,
             'title' => $title,
             'message' => $message,
             'type' => $type,
-            'target_role' => $user->notificationRoleKey(),
+            'target_role' => $this->normalizeTargetRole($user->notificationRoleKey()),
+            'related_id' => $relatedId,
             'event_id' => $event?->id,
             'link' => $link,
         ]);
@@ -57,13 +78,14 @@ class SystemNotificationService
         string $type = 'system',
         ?string $link = null,
         ?Event $event = null,
+        ?int $relatedId = null,
     ): void {
         foreach ($users as $user) {
             if (! $user instanceof User) {
                 continue;
             }
 
-            $this->createForUser($user, $title, $message, $type, $link, $event);
+            $this->createForUser($user, $title, $message, $type, $link, $event, $relatedId);
         }
     }
 
@@ -74,13 +96,15 @@ class SystemNotificationService
         string $type = 'system',
         ?string $link = null,
         ?Event $event = null,
+        ?int $relatedId = null,
     ): SystemNotification {
         return SystemNotification::query()->create([
             'user_id' => null,
             'title' => $title,
             'message' => $message,
             'type' => $type,
-            'target_role' => $role,
+            'target_role' => $this->normalizeTargetRole($role),
+            'related_id' => $relatedId,
             'event_id' => $event?->id,
             'link' => $link,
         ]);
@@ -92,8 +116,15 @@ class SystemNotificationService
             return false;
         }
 
-        if ($notification->read_at === null) {
-            $notification->forceFill(['read_at' => now()])->save();
+        if ($notification->user_id !== null) {
+            if ($notification->read_at === null) {
+                $notification->forceFill(['read_at' => now()])->save();
+            }
+        } else {
+            \Illuminate\Support\Facades\DB::table('notification_read_receipts')->updateOrInsert(
+                ['user_id' => $user->id, 'notification_id' => $notification->id],
+                ['read_at' => now(), 'updated_at' => now(), 'created_at' => now()]
+            );
         }
 
         return true;
@@ -101,9 +132,53 @@ class SystemNotificationService
 
     public function markAllRead(User $user): void
     {
-        (clone $this->queryForUser($user))
+        // 1. Mark individual ones
+        SystemNotification::query()
+            ->where('user_id', $user->id)
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
+
+        // 2. Mark broadcast ones by creating receipts
+        $broadcastIds = SystemNotification::query()
+            ->visibleToUser($user)
+            ->whereNull('user_id')
+            ->whereNotExists(function ($query) use ($user) {
+                $query->select(\Illuminate\Support\Facades\DB::raw(1))
+                    ->from('notification_read_receipts')
+                    ->whereColumn('notification_read_receipts.notification_id', 'system_notifications.id')
+                    ->where('notification_read_receipts.user_id', $user->id);
+            })
+            ->pluck('id');
+
+        foreach ($broadcastIds as $id) {
+            \Illuminate\Support\Facades\DB::table('notification_read_receipts')->insert([
+                'user_id' => $user->id,
+                'notification_id' => $id,
+                'read_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    public function markUnread(User $user, SystemNotification $notification): bool
+    {
+        if (! $this->canView($user, $notification)) {
+            return false;
+        }
+
+        if ($notification->user_id !== null) {
+            if ($notification->read_at !== null) {
+                $notification->forceFill(['read_at' => null])->save();
+            }
+        } else {
+            \Illuminate\Support\Facades\DB::table('notification_read_receipts')
+                ->where('user_id', $user->id)
+                ->where('notification_id', $notification->id)
+                ->delete();
+        }
+
+        return true;
     }
 
     public function canView(User $user, SystemNotification $notification): bool
@@ -113,6 +188,23 @@ class SystemNotificationService
         }
 
         return $notification->user_id === null
-            && ($notification->target_role === null || $notification->target_role === $user->notificationRoleKey());
+            && in_array($notification->target_role, [null, 'all', $this->normalizeTargetRole($user->notificationRoleKey())], true);
+    }
+
+    private function normalizeTargetRole(?string $role): ?string
+    {
+        if ($role === null || $role === '') {
+            return null;
+        }
+
+        $normalized = strtolower(trim($role));
+
+        return match ($normalized) {
+            'all', '*' => 'all',
+            'admin', 'administrator' => 'admin',
+            'student', 'students' => 'student',
+            'officer', 'ssg', 'ssg officer', 'ssg_officer' => 'ssg',
+            default => $normalized,
+        };
     }
 }

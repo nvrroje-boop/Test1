@@ -20,6 +20,21 @@ class StoreStudentRequest extends FormRequest
     {
         $studentId = (int) $this->route('student');
 
+        // Allow upserts on the create form: if student_number or email is provided, find the user
+        if (!$studentId && $this->input('student_number')) {
+            $existingUser = User::where('student_number', $this->input('student_number'))->first();
+            if ($existingUser) {
+                $studentId = $existingUser->id;
+            }
+        }
+        
+        if (!$studentId && $this->input('email')) {
+            $existingUser = User::where('email', $this->input('email'))->first();
+            if ($existingUser) {
+                $studentId = $existingUser->id;
+            }
+        }
+
         return [
             'role_id' => [
                 'required',
@@ -67,7 +82,7 @@ class StoreStudentRequest extends FormRequest
                 Rule::unique('users', 'email')->ignore($studentId),
             ],
             'phone' => ['nullable', 'string', 'max:30'],
-            'course' => ['nullable', 'string', 'max:100'],
+            'course' => ['required', 'string', 'in:BEED,BSIT,BSAB'],
             'password' => ['nullable', 'string', 'min:8', 'max:255', 'regex:/[A-Z]/', 'regex:/[a-z]/', 'regex:/[0-9]/'],
         ];
     }
